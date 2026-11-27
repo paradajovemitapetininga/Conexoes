@@ -16,20 +16,37 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
+
+/* Foco sempre visível e com contraste suficiente (WCAG 2.4.7 e 2.4.11).
+   Só aparece na navegação por teclado, sem atrapalhar o uso com o mouse. */
+:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.site-header :focus-visible,
+.course-card :focus-visible,
+.curso :focus-visible { outline-color: var(--blue); }
 body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.5; }
 a { color: inherit; text-decoration: none; }
 
 .container { max-width: 1180px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
-.skip-link { position: absolute; left: -9999px; top: 8px; background: #fff; color: var(--blue); padding: 8px 12px; z-index: 20; }
-.skip-link:focus { left: 8px; }
+.skip-link { position: absolute; left: -9999px; top: 8px; background: #fff; color: var(--blue); padding: 12px 16px; z-index: 100; border-radius: 0 0 8px 0; font-weight: 700; }
+.skip-link:focus { left: 8px; top: 0; outline: 3px solid var(--orange); outline-offset: 0; }
+
+/* O conteúdo recebe o foco ao ser acessado pelo link "pular" — sem contorno
+   duplicado, apenas um destaque discreto. */
+main:focus { outline: none; }
 
 /* Cabeçalho de navegação */
 .site-header { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid var(--line); padding: 5px;}
 .nav-wrap { height: 76px; display: flex; align-items: center; justify-content: space-between; }
 .site-logo { display: block; width: 288px; height: auto; max-height: 200px; object-fit: contain; object-position: left center; }
+.nav-acoes { display: flex; align-items: center; gap: 10px; }
 .site-nav { display: flex; gap: 28px; font-size: .95rem; font-weight: 500; color: #29485c; }
 .site-nav a:hover, .site-nav a:focus { color: var(--orange); }
-.menu-toggle { display: none; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 12px; color: var(--blue); font-weight: 700; }
+.menu-toggle { display: none; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 12px; color: var(--blue); font-weight: 700; min-height: 44px; cursor: pointer; }
+.menu-toggle:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 
 /* Hero / Sobre */
 .hero {
@@ -95,11 +112,15 @@ a { color: inherit; text-decoration: none; }
   bottom: 16px;
   left: 0;
   right: 0;
+  margin: 0;
+  padding: 8px 16px;
   text-align: center;
+  /* Fundo próprio: o texto branco sobre a foto deixa de depender do
+     contraste da imagem (WCAG 1.4.3). */
+  background: rgba(13, 77, 112, .88);
   color: #fff;
   font-size: .88rem;
   font-weight: 700;
-  text-shadow: 0 1px 3px rgba(0,0,0,0.4);
   z-index: 3;
 }
 
@@ -143,7 +164,9 @@ a { color: inherit; text-decoration: none; }
   line-height: 1;
   letter-spacing: -.05em;
   margin: 0;
-  color: #fff;
+  /* Branco sobre amarelo dava 1,7:1 (abaixo de AA). Em tinta escura o
+     contraste passa de 7:1 e a identidade cromática do bloco é preservada. */
+  color: var(--ink);
 }
 .controls-container { margin-bottom: 24px; }
 .controls { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
@@ -158,7 +181,8 @@ a { color: inherit; text-decoration: none; }
   padding: 0 16px;
   color: var(--orange);
 }
-.search-field input { border: 0; outline: 0; background: transparent; width: 100%; padding: 12px 0; font: inherit; color: var(--ink); }
+.search-field input { border: 0; background: transparent; width: 100%; padding: 12px 0; font: inherit; color: var(--ink); }
+.search-field:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(13, 77, 112, .2); }
 .period-filters { display: flex; gap: 6px; flex-wrap: wrap; }
 .filter-btn {
   border: 1px solid var(--line);
@@ -228,10 +252,12 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #fff;
+  /* Branco sobre as cores das categorias não atingia 4,5:1. A tinta do site
+     sobre os mesmos blocos passa de 4,7:1 em todas as cores. */
+  color: var(--ink);
 }
 .category-head h3 { font-size: clamp(1.4rem, 2.5vw, 1.8rem); margin: 0; letter-spacing: -.02em; }
-.category-head p { margin: 0; font-size: .78rem; opacity: .95; }
+.category-head p { margin: 0; font-size: .82rem; font-weight: 600; }
 
 /* Cards de cursos */
 .course-list {
@@ -254,7 +280,7 @@ a { color: inherit; text-decoration: none; }
 .course-card dl { margin: 0; color: var(--muted); font-size: .8rem; }
 .course-card dt { display: inline; font-weight: 700; color: var(--ink); }
 .course-card dd { display: inline; margin: 0; }
-.course-card dd + dt:before { content: " · "; color: #b8c2c8; }
+.course-card dd + dt:before { content: " · "; color: #6f8089; }
 
 /* Oficinas com dias e horários combinados por agendamento */
 .workshops-section { padding: 44px 0 64px; background: #eef6f8; }
@@ -281,9 +307,16 @@ a { color: inherit; text-decoration: none; }
   font-size: .68rem;
   font-weight: 800;
 }
+/* Em telas estreitas a etiqueta pode quebrar em duas linhas: assim o cartão
+   não cresce para fora da tela quando o conteúdo é ampliado. */
+@media (max-width: 900px) {
+  .status { white-space: normal; }
+  .course-top { flex-wrap: wrap; }
+  .course-top > div { min-width: 0; }
+}
 .status:before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.status-open { background: #e8f5df; color: #437c22; }
-.status-last { background: #fff2c7; color: #946900; }
+.status-open { background: #e8f5df; color: #35611a; }
+.status-last { background: #fff2c7; color: #7a5600; }
 .status-full { background: #ffe1dc; color: #ae3a2d; }
 
 .meta-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
@@ -300,7 +333,7 @@ a { color: inherit; text-decoration: none; }
 .footer-info a { color: #fff; text-decoration: underline; }
 .footer-schedule h2 { font-size: .82rem; text-transform: uppercase; letter-spacing: .1em; color: #9ed2e3; margin: 0 0 8px; }
 .footer-schedule p { margin: 0; font-size: .88rem; color: #d6e4ec; line-height: 1.5; }
-.footer-muted { color: #a2b8c4; font-size: .8rem; }
+.footer-muted { color: #b5c9d4; font-size: .8rem; }
 .footer-brand-box { display: flex; justify-content: flex-end; }
 .footer-logo { width: 178px; filter: brightness(0) invert(1); opacity: .95; }
 .footer-bottom { border-top: 1px solid rgba(255, 255, 255, 0.15); margin-top: 30px; padding-top: 15px; display: flex; justify-content: space-between; color: #b9d0da; font-size: .74rem; }
@@ -315,19 +348,37 @@ a { color: inherit; text-decoration: none; }
   .campus-art { min-height: 400px; }
   .footer-body-grid { grid-template-columns: 1fr 1fr; }
   .footer-brand-box { justify-content: flex-start; grid-column: 1 / -1; }
-  .course-list { grid-template-columns: 1fr; }
+  .course-list { grid-template-columns: minmax(0, 1fr); }
+  /* O menu principal recolhe antes para o cabeçalho não estourar a tela
+     quando o conteúdo é ampliado (WCAG 1.4.10 — reflow). */
+  .menu-toggle { display: block; }
+  .site-nav {
+    display: none;
+    position: absolute;
+    left: max(12px, calc((100% - 1180px) / 2 + 24px));
+    right: max(12px, calc((100% - 1180px) / 2 + 24px));
+    top: calc(100% - 10px);
+    padding: 12px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    flex-direction: column;
+    gap: 4px;
+  }
+  .site-nav.is-open { display: flex; }
+  .site-nav a { padding: 10px; }
 }
 
 @media (max-width: 640px) {
-  .nav-wrap { height: 68px; }
-  .menu-toggle { display: block; }
-  .site-nav { display: none; position: absolute; left: 12px; right: 12px; top: 62px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); flex-direction: column; gap: 4px; }
-  .site-nav.is-open { display: flex; }
-  .site-nav a { padding: 10px; }
+  .nav-wrap { height: 68px; gap: 10px; }
+  .site-logo { width: min(46vw, 190px); }
+  .botao-acessibilidade span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  .botao-acessibilidade { padding: 8px 10px; }
   .campus-art { min-height: 320px; }
   .upload-grid { grid-template-columns: 1fr; }
   .footer-body-grid { grid-template-columns: 1fr; gap: 20px; }
-  .footer-bottom { display: block; line-height: 1.8; }
+  .footer-bottom { display: block; line-height: 1.8; padding-bottom: 60px; }
   .controls { gap: 12px; }
   .filter-group { width: 100%; }
   .day-filter { width: 100%; justify-content: space-between; }
@@ -383,6 +434,11 @@ a { color: inherit; text-decoration: none; }
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  /* Alvo de toque mínimo de 24px (WCAG 2.5.8): a caixa do texto já tem
+     24px de altura, sem depender só do espaçamento ao redor. */
+  min-height: 24px;
+  line-height: 24px;
+  padding: 6px 4px;
   font-size: .82rem;
   font-weight: 700;
   color: var(--muted);

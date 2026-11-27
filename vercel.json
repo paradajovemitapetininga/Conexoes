@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/cursos/:slug", "destination": "/curso.html?c=:slug" }
+    { "source": "/cursos/:slug", "destination": "/curso.html?c=:slug" },
+    { "source": "/admin", "destination": "/admin/index.html" },
+    { "source": "/admin/", "destination": "/admin/index.html" },
+    { "source": "/admin/login", "destination": "/admin/login.html" }
   ]
 }

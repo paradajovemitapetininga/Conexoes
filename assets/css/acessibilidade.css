@@ -1,0 +1,380 @@
+/* =============================================================================
+   acessibilidade.css — camada nativa de acessibilidade do Conexões Polo 1
+   -----------------------------------------------------------------------------
+   Complementa (não substitui) o UserWay e o VLibras. Aqui ficam:
+     • o painel de preferências que o visitante controla;
+     • as regras de alto contraste, modo de leitura, fonte ampliada,
+       espaçamento de texto e redução de movimento;
+     • o botão flutuante do WhatsApp e a organização dos botões flutuantes
+       para que nenhum cubra o outro.
+
+   As preferências são aplicadas como classes no elemento <html>, com
+   atributos data-*, para que cada estado possa ser inspecionado e testado.
+
+   Referência técnica: WCAG 2.2 (https://www.w3.org/TR/WCAG22/) nível AA.
+   ============================================================================= */
+
+/* -----------------------------------------------------------------------------
+   1. Base: prefers-reduced-motion respeitado por todo o site
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-sem-movimento="sim"]) {
+    scroll-behavior: auto;
+  }
+  html:not([data-sem-movimento="sim"]) *,
+  html:not([data-sem-movimento="sim"]) *::before,
+  html:not([data-sem-movimento="sim"]) *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Movimento desligado pelo visitante (independe da configuração do sistema). */
+html[data-sem-movimento="sim"] { scroll-behavior: auto; }
+html[data-sem-movimento="sim"] *,
+html[data-sem-movimento="sim"] *::before,
+html[data-sem-movimento="sim"] *::after {
+  animation-duration: .001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .001ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-sem-movimento="sim"] .campus-photo-one,
+html[data-sem-movimento="sim"] .campus-photo-two { transform: none !important; }
+html[data-sem-movimento="sim"] .campus-art:hover .campus-photo-one,
+html[data-sem-movimento="sim"] .campus-art:hover .campus-photo-two { transform: none !important; }
+
+/* -----------------------------------------------------------------------------
+   2. Preferências de leitura (escala, espaçamento, fonte, contraste)
+   -------------------------------------------------------------------------- */
+:root {
+  --fonte-escala: 1;
+  --linha-escala: 1;
+  --letra-escala: 0em;
+  --palavra-escala: 0em;
+}
+
+html[data-texto="1"] { --fonte-escala: 1; }
+html[data-texto="2"] { --fonte-escala: 1.12; }
+html[data-texto="3"] { --fonte-escala: 1.25; }
+
+html[data-texto="1"],
+html[data-texto="2"],
+html[data-texto="3"] {
+  font-size: calc(100% * var(--fonte-escala));
+}
+
+html[data-espaco-linha="sim"] { --linha-escala: 1.45; }
+html[data-espaco-letra="sim"] { --letra-escala: .03em; --palavra-escala: .1em; }
+
+html[data-espaco-linha="sim"] body { line-height: calc(1.5 * var(--linha-escala)); }
+html[data-espaco-linha="sim"] p,
+html[data-espaco-linha="sim"] li,
+html[data-espaco-linha="sim"] dd { line-height: calc(1.5 * var(--linha-escala)); }
+
+html[data-espaco-letra="sim"] body { letter-spacing: var(--letra-escala); word-spacing: var(--palavra-escala); }
+
+/* Fonte de leitura ampliada: letras mais largas e espaçadas ajudam quem tem
+   dislexia ou dificuldade de leitura. As fontes listadas não são baixadas:
+   o navegador usa a primeira instalada no sistema (Verdana/Tahoma já são
+   bem mais legíveis que a padrão). */
+html[data-fonte-dislexia="sim"] body,
+html[data-fonte-dislexia="sim"] .course-card,
+html[data-fonte-dislexia="sim"] .curso-texto,
+html[data-fonte-dislexia="sim"] .course-resumo {
+  font-family: "OpenDyslexic", "Atkinson Hyperlegible", "Comic Sans MS", Verdana, Tahoma, ui-sans-serif, sans-serif !important;
+  word-spacing: .12em;
+}
+
+/* Links e botões destacados: ajuda quem tem baixa visão a enxergar onde
+   pode clicar (WCAG 1.4.1 — uso de cores). */
+html[data-links-destacados="sim"] a:not(.skip-link):not(.brand) {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 3px !important;
+}
+html[data-links-destacados="sim"] button,
+html[data-links-destacados="sim"] .course-more,
+html[data-links-destacados="sim"] .workshop-link {
+  outline: 2px solid currentColor !important;
+  outline-offset: 2px !important;
+}
+
+/* -----------------------------------------------------------------------------
+   3. Alto contraste
+   -------------------------------------------------------------------------- */
+html[data-alto-contraste="sim"] body,
+html[data-alto-contraste="sim"] .site-header,
+html[data-alto-contraste="sim"] .site-footer,
+html[data-alto-contraste="sim"] .hero,
+html[data-alto-contraste="sim"] .hero-copy,
+html[data-alto-contraste="sim"] .campus-art,
+html[data-alto-contraste="sim"] .catalog,
+html[data-alto-contraste="sim"] .category-section,
+html[data-alto-contraste="sim"] .category-head,
+html[data-alto-contraste="sim"] .workshops-section,
+html[data-alto-contraste="sim"] .course-card,
+html[data-alto-contraste="sim"] .curso,
+html[data-alto-contraste="sim"] .curso-painel,
+html[data-alto-contraste="sim"] .curso-painel-card,
+html[data-alto-contraste="sim"] .curso-ficha-item,
+html[data-alto-contraste="sim"] .empty-state,
+html[data-alto-contraste="sim"] .site-nav.is-open {
+  background: #000 !important;
+  color: #fff !important;
+}
+html[data-alto-contraste="sim"] .hero-copy-inner { border-color: #fff !important; }
+html[data-alto-contraste="sim"] h1,
+html[data-alto-contraste="sim"] h2,
+html[data-alto-contraste="sim"] h3,
+html[data-alto-contraste="sim"] h4,
+html[data-alto-contraste="sim"] p,
+html[data-alto-contraste="sim"] li,
+html[data-alto-contraste="sim"] dt,
+html[data-alto-contraste="sim"] dd,
+html[data-alto-contraste="sim"] a,
+html[data-alto-contraste="sim"] span,
+html[data-alto-contraste="sim"] label,
+html[data-alto-contraste="sim"] .course-card dl,
+html[data-alto-contraste="sim"] .course-resumo,
+html[data-alto-contraste="sim"] .tag,
+html[data-alto-contraste="sim"] .footer-info p,
+html[data-alto-contraste="sim"] .footer-schedule p,
+html[data-alto-contraste="sim"] .footer-muted,
+html[data-alto-contraste="sim"] .footer-bottom,
+html[data-alto-contraste="sim"] .footer-schedule h2,
+html[data-alto-contraste="sim"] .footer-title,
+html[data-alto-contraste="sim"] .filter-btn,
+html[data-alto-contraste="sim"] .day-filter,
+html[data-alto-contraste="sim"] .day-filter select,
+html[data-alto-contraste="sim"] .day-filter-label,
+html[data-alto-contraste="sim"] .course-sobretitulo,
+html[data-alto-contraste="sim"] .curso-categoria,
+html[data-alto-contraste="sim"] .curso-ficha dt,
+html[data-alto-contraste="sim"] .art-label {
+  color: #fff !important;
+}
+html[data-alto-contraste="sim"] .course-card,
+html[data-alto-contraste="sim"] .site-header,
+html[data-alto-contraste="sim"] .course-more,
+html[data-alto-contraste="sim"] .workshop-link,
+html[data-alto-contraste="sim"] .filter-btn,
+html[data-alto-contraste="sim"] .status,
+html[data-alto-contraste="sim"] .tag,
+html[data-alto-contraste="sim"] .day-filter,
+html[data-alto-contraste="sim"] .menu-toggle {
+  border: 2px solid #fff !important;
+}
+html[data-alto-contraste="sim"] .course-more,
+html[data-alto-contraste="sim"] .workshop-link,
+html[data-alto-contraste="sim"] .filter-btn.is-active {
+  background: #000 !important;
+  color: #fff !important;
+}
+html[data-alto-contraste="sim"] .status { background: #000 !important; }
+html[data-alto-contraste="sim"] .status::before { background: #fff !important; }
+html[data-alto-contraste="sim"] .search-field,
+html[data-alto-contraste="sim"] .day-filter { background: #000 !important; }
+html[data-alto-contraste="sim"] .search-field input { color: #fff !important; }
+html[data-alto-contraste="sim"] .site-logo,
+html[data-alto-contraste="sim"] .campus-photo { filter: grayscale(1) contrast(1.2); }
+html[data-alto-contraste="sim"] .footer-logo { filter: brightness(0) invert(1); }
+
+/* -----------------------------------------------------------------------------
+   4. Modo de leitura
+   -------------------------------------------------------------------------- */
+html[data-modo-leitura="sim"] .campus-art,
+html[data-modo-leitura="sim"] .curso-marca,
+html[data-modo-leitura="sim"] .curso-foto-bloco { display: none !important; }
+html[data-modo-leitura="sim"] .hero { grid-template-columns: 1fr !important; }
+html[data-modo-leitura="sim"] .hero-copy { padding: 40px 24px !important; }
+html[data-modo-leitura="sim"] .hero-copy p,
+html[data-modo-leitura="sim"] .hero-copy li { font-size: 1rem !important; line-height: 1.7 !important; }
+html[data-modo-leitura="sim"] .course-list { grid-template-columns: 1fr !important; }
+html[data-modo-leitura="sim"] .course-card dl { font-size: .95rem !important; }
+html[data-modo-leitura="sim"] .course-resumo { font-size: .95rem !important; line-height: 1.7 !important; }
+html[data-modo-leitura="sim"] .category-head h3 { font-size: 1.6rem !important; }
+html[data-modo-leitura="sim"] .catalog-header-block h2 { font-size: 2.6rem !important; }
+html[data-modo-leitura="sim"] .curso-apresentacao { grid-template-columns: 1fr !important; }
+html[data-modo-leitura="sim"] .curso-texto { font-size: 1.05rem !important; line-height: 1.8 !important; }
+html[data-modo-leitura="sim"] .curso-paineis { grid-template-columns: 1fr !important; }
+
+/* -----------------------------------------------------------------------------
+   5. Painel de preferências (diálogo nativo)
+   -------------------------------------------------------------------------- */
+.a11y-painel {
+  width: min(420px, calc(100vw - 32px));
+  border: 0;
+  border-radius: 16px;
+  padding: 0;
+  background: var(--white, #fff);
+  color: var(--ink, #123047);
+  box-shadow: 0 24px 60px rgba(13, 77, 112, .28);
+}
+.a11y-painel::backdrop { background: rgba(10, 25, 38, .55); }
+.a11y-painel__cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 12px;
+  border-bottom: 1px solid rgba(18, 48, 71, .12);
+}
+.a11y-painel__cabecalho h2 { margin: 0; font-size: 1.2rem; color: var(--blue, #0d4d70); }
+.a11y-painel__cabecalho p { margin: 4px 0 0; font-size: .82rem; color: var(--muted, #5c7180); }
+.a11y-painel__fechar {
+  border: 1px solid rgba(18, 48, 71, .18);
+  background: #fff;
+  border-radius: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  font-size: 1.1rem;
+  color: var(--blue, #0d4d70);
+  cursor: pointer;
+}
+.a11y-painel__fechar:hover { background: #eef5f8; }
+.a11y-painel__corpo { padding: 16px 20px; display: grid; gap: 16px; max-height: min(60vh, 460px); overflow-y: auto; }
+.a11y-painel__rodape {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 14px 20px 18px;
+  border-top: 1px solid rgba(18, 48, 71, .12);
+}
+.a11y-opcao { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.a11y-opcao__texto { display: grid; gap: 2px; }
+.a11y-opcao__texto strong { font-size: .95rem; color: var(--ink, #123047); }
+.a11y-opcao__texto small { font-size: .76rem; color: var(--muted, #5c7180); }
+.a11y-grupo { display: grid; gap: 10px; }
+.a11y-grupo__titulo {
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted, #5c7180);
+  margin: 0;
+}
+.a11y-grupo-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.a11y-grupo-botoes button {
+  flex: 1 1 auto;
+  min-width: 52px;
+  min-height: 44px;
+  border: 1px solid rgba(18, 48, 71, .2);
+  background: #fff;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--blue, #0d4d70);
+  cursor: pointer;
+}
+.a11y-grupo-botoes button[aria-pressed="true"] { background: var(--blue, #0d4d70); color: #fff; border-color: var(--blue, #0d4d70); }
+
+/* Interruptor (checkbox acessível) */
+.a11y-switch { position: relative; display: inline-flex; align-items: center; flex: none; }
+.a11y-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  cursor: pointer;
+}
+.a11y-switch__trilho {
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background: #c3ced6;
+  border: 2px solid var(--ink, #123047);
+  transition: background .18s;
+  pointer-events: none;
+}
+.a11y-switch__trilho::after {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 2px;
+  border-radius: 50%;
+  background: var(--ink, #123047);
+  transition: transform .18s;
+}
+.a11y-switch input:checked + .a11y-switch__trilho { background: var(--blue, #0d4d70); }
+.a11y-switch input:checked + .a11y-switch__trilho::after { transform: translateX(20px); background: #fff; }
+.a11y-switch input:focus-visible + .a11y-switch__trilho { outline: 3px solid var(--orange, #f36b21); outline-offset: 2px; }
+
+.a11y-botao {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(18, 48, 71, .2);
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  color: var(--blue, #0d4d70);
+  cursor: pointer;
+}
+.a11y-botao--primario { background: var(--blue, #0d4d70); color: #fff; border-color: var(--blue, #0d4d70); }
+.a11y-botao:hover { background: #eef5f8; }
+.a11y-botao--primario:hover { background: var(--blue-2, #0b3d59); }
+
+/* Botão que abre o painel (cabeçalho do site) */
+.botao-acessibilidade {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid rgba(18, 48, 71, .2);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--blue, #0d4d70);
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.botao-acessibilidade:hover { background: #eef5f8; }
+.botao-acessibilidade svg { width: 20px; height: 20px; flex: none; }
+
+/* -----------------------------------------------------------------------------
+   6. Botão flutuante do WhatsApp + organização dos flutuantes
+   -----------------------------------------------------------------------------
+   Organização escolhida (evita sobreposição em qualquer tamanho de tela):
+     • WhatsApp   → canto inferior direito, a 84px da borda (acima do UserWay);
+     • UserWay    → canto inferior direito (data-position: 3);
+     • VLibras    → lateral esquerda (posição 'L');
+     • Painel     → cabeçalho do site (sem flutuação, sem conflito).
+   -------------------------------------------------------------------------- */
+.flutuante-whatsapp {
+  position: fixed;
+  right: 16px;
+  bottom: 84px;
+  z-index: 2147483000;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #25d366;
+  color: #062f16;
+  box-shadow: 0 10px 26px rgba(6, 47, 22, .3);
+  font-weight: 700;
+  font-size: .88rem;
+  text-decoration: none;
+}
+.flutuante-whatsapp:hover, .flutuante-whatsapp:focus-visible { background: #1fbb59; }
+.flutuante-whatsapp svg { width: 24px; height: 24px; flex: none; }
+.flutuante-whatsapp__texto { display: inline; }
+
+@media (max-width: 640px) {
+  .flutuante-whatsapp { min-width: 52px; padding: 0 14px; justify-content: center; }
+  .flutuante-whatsapp__texto { display: none; }
+}
+
+@media print {
+  .flutuante-whatsapp, .a11y-painel, .botao-acessibilidade { display: none !important; }
+}

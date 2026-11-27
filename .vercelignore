@@ -1,0 +1,17 @@
+# Arquivos que NÃO devem ser publicados como site público.
+#
+# O repositório guarda o projeto inteiro (site, painel, migrations, Edge
+# Functions, documentação e scripts). A Vercel publica apenas o site.
+#
+#   supabase/  → migrations SQL e código das Edge Functions (servidor)
+#   docs/      → documentação interna do projeto
+#   scripts/   → scripts de operação (migrations, publicação, UserWay)
+#   .github/   → workflows do GitHub Actions
+#
+# Nada disso é segredo, mas também não precisa ficar acessível na internet.
+
+supabase/
+docs/
+scripts/
+.github/
+README.md

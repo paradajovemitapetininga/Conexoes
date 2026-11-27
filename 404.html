@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0d4d70" />
   <meta name="robots" content="noindex" />
-  <title>Conexões Polo 1</title>
+  <title>Página não encontrada — Conexões Polo 1</title>
   <link rel="icon" type="image/x-icon" href="https://res.cloudinary.com/ge9yksty/image/upload/v1790778059/ChatGPT_Image_30_de_set._de_2026_11_20_00.png">
   <link rel="stylesheet" href="styles.css" id="estilo-404" />
+  <link rel="stylesheet" href="assets/css/acessibilidade.css" id="estilo-acessibilidade" />
   <style>
     /* Estilos mínimos para o caso de a folha externa não carregar. */
     body { margin: 0; background: #fffaf3; color: #123047; font-family: Inter, ui-sans-serif, system-ui, sans-serif; line-height: 1.5; }
@@ -16,16 +17,8 @@
     .pagina-erro h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); margin: 0 0 10px; color: #0d4d70; }
     .pagina-erro p { margin: 0 0 22px; color: #5c7180; }
     .pagina-erro a { display: inline-block; background: #0d4d70; color: #fff; text-decoration: none; font-weight: 700; padding: 11px 20px; border-radius: 8px; }
+    .pagina-erro .a11y-botao { display: inline-block; margin-top: 12px; }
   </style>
-</head>
-<body class="pagina-curso">
-  <main class="pagina-erro">
-    <div class="pagina-erro-conteudo">
-      <h1>Curso não encontrado</h1>
-      <p>Não localizamos um curso com esse endereço. Ele pode ter mudado de nome ou não fazer parte do catálogo atual.</p>
-      <a href="index.html#cursos" id="link-catalogo">Ver todos os cursos</a>
-    </div>
-  </main>
 
   <script>
     (function () {
@@ -43,10 +36,15 @@
       }
 
       var base = baseDoSite();
+      /* Os recursos estáticos do site ficam na raiz do domínio. A base acima
+         serve apenas para o redirecionamento de /cursos/<slug>. */
+      window.CONEXAOES_BASE = '/';
 
       /* A folha de estilo e os links são resolvidos a partir da base real. */
       var estilo = document.getElementById('estilo-404');
       if (estilo) estilo.setAttribute('href', base + 'styles.css');
+      var estiloAcessibilidade = document.getElementById('estilo-acessibilidade');
+      if (estiloAcessibilidade) estiloAcessibilidade.setAttribute('href', base + 'assets/css/acessibilidade.css');
       var linkCatalogo = document.getElementById('link-catalogo');
       if (linkCatalogo) linkCatalogo.setAttribute('href', base + 'index.html#cursos');
 
@@ -56,6 +54,53 @@
         var slug = decodeURIComponent(partes[1]);
         window.location.replace(base + 'curso.html?c=' + encodeURIComponent(slug));
       }
+    })();
+  </script>
+
+  <script>
+    (function () {
+      try {
+        var p = JSON.parse(localStorage.getItem('conexoes-acessibilidade') || '{}');
+        var h = document.documentElement;
+        h.setAttribute('data-texto', String(p.texto || 1));
+        h.setAttribute('data-espaco-linha', p.espacoLinha ? 'sim' : 'nao');
+        h.setAttribute('data-espaco-letra', p.espacoLetra ? 'sim' : 'nao');
+        h.setAttribute('data-alto-contraste', p.altoContraste ? 'sim' : 'nao');
+        h.setAttribute('data-modo-leitura', p.modoLeitura ? 'sim' : 'nao');
+        h.setAttribute('data-sem-movimento', p.semMovimento ? 'sim' : 'nao');
+        h.setAttribute('data-links-destacados', p.linksDestacados ? 'sim' : 'nao');
+        h.setAttribute('data-fonte-dislexia', p.fonteDislexia ? 'sim' : 'nao');
+      } catch (e) { /* sem preferência salva: segue o padrão */ }
+    })();
+  </script>
+</head>
+<body class="pagina-curso">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo principal</a>
+
+  <main id="conteudo" class="pagina-erro" tabindex="-1">
+    <div class="pagina-erro-conteudo">
+      <h1>Curso não encontrado</h1>
+      <p>Não localizamos um curso com esse endereço. Ele pode ter mudado de nome ou não fazer parte do catálogo atual.</p>
+      <a href="index.html#cursos" id="link-catalogo">Ver todos os cursos</a>
+      <div>
+        <button type="button" class="a11y-botao" id="botao-acessibilidade" aria-haspopup="dialog" aria-label="Preferências de acessibilidade">Acessibilidade</button>
+      </div>
+    </div>
+  </main>
+
+  <nav id="flutuantes" class="flutuantes" aria-label="Contato rápido e tradução em Libras"></nav>
+
+  <script>
+    /* Os scripts da camada de acessibilidade seguem a mesma base do site. */
+    (function () {
+      'use strict';
+      var base = window.CONEXAOES_BASE || '/';
+      ['assets/js/site-config.js', 'assets/js/acessibilidade.js', 'assets/js/vlibras.js', 'assets/js/userway.js', 'assets/js/whatsapp.js'].forEach(function (caminho) {
+        var s = document.createElement('script');
+        s.src = base + caminho;
+        s.defer = true;
+        document.body.appendChild(s);
+      });
     })();
   </script>
 </body>

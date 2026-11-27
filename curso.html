@@ -11,16 +11,49 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="assets/css/acessibilidade.css" />
+
+  <script>
+    (function () {
+      try {
+        var p = JSON.parse(localStorage.getItem('conexoes-acessibilidade') || '{}');
+        var h = document.documentElement;
+        h.setAttribute('data-texto', String(p.texto || 1));
+        h.setAttribute('data-espaco-linha', p.espacoLinha ? 'sim' : 'nao');
+        h.setAttribute('data-espaco-letra', p.espacoLetra ? 'sim' : 'nao');
+        h.setAttribute('data-alto-contraste', p.altoContraste ? 'sim' : 'nao');
+        h.setAttribute('data-modo-leitura', p.modoLeitura ? 'sim' : 'nao');
+        h.setAttribute('data-sem-movimento', p.semMovimento ? 'sim' : 'nao');
+        h.setAttribute('data-links-destacados', p.linksDestacados ? 'sim' : 'nao');
+        h.setAttribute('data-fonte-dislexia', p.fonteDislexia ? 'sim' : 'nao');
+      } catch (e) { /* sem preferência salva: segue o padrão */ }
+    })();
+  </script>
+
+  <script src="assets/js/site-config.js" defer></script>
+  <script src="assets/js/acessibilidade.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 </head>
 <body class="pagina-curso">
-  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo principal</a>
 
   <header class="site-header">
     <div class="container nav-wrap">
       <a class="brand" href="index.html" aria-label="Conexões Polo 1, início">
         <img class="site-logo" id="custom-logo" src="https://res.cloudinary.com/ge9yksty/image/upload/v1790778109/ChatGPT_Image_30_de_set._de_2026__11_19_14-removebg-preview.png" alt="Conexões — um programa para todos" />
       </a>
-      <button class="menu-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      <div class="nav-acoes">
+        <button type="button" class="botao-acessibilidade" id="botao-acessibilidade" aria-haspopup="dialog" aria-label="Preferências de acessibilidade">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="4.6" r="1.9" />
+            <path d="M4.4 8.4c2.5.9 5.1 1.4 7.6 1.4s5.1-.5 7.6-1.4" />
+            <path d="M12 9.8v4.4M12 14.2l-2.6 6.2M12 14.2l2.6 6.2" />
+          </svg>
+          <span>Acessibilidade</span>
+        </button>
+        <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
       <nav id="site-nav" class="site-nav" aria-label="Navegação principal">
         <a href="index.html#sobre">Sobre</a>
         <a href="index.html#cursos">Cursos</a>
@@ -30,7 +63,7 @@
     </div>
   </header>
 
-  <main id="conteudo" class="pagina-curso-main">
+  <main id="conteudo" class="pagina-curso-main" tabindex="-1">
     <div class="container">
       <article id="curso" class="curso" hidden>
         <div class="curso-topo">
@@ -101,7 +134,7 @@
       </div>
       <div class="footer-body-grid">
         <div class="footer-info">
-          <p>Tem dúvidas sobre as atividades, inscrições ou horários? Entre em contato com o Conexões – Polo 1.</p>
+          <p>Tem dúvidas sobre as atividades, inscrições ou horários? Entre em contato com o Conexões Polo 1.</p>
           <p><strong>WhatsApp:</strong> <a href="https://wa.me/551533731002">(15) 3373-1002</a></p>
           <p><strong>Atendimento:</strong> Conexões – Polo 1, Itapetininga – SP</p>
           <p><strong>Instagram:</strong> @conexoes1.itape</p>
@@ -112,7 +145,7 @@
         </div>
         <div class="footer-brand-box">
           <a class="brand brand-light" href="index.html">
-            <img class="site-logo footer-logo" src="https://res.cloudinary.com/ge9yksty/image/upload/v1790776288/Conex%C3%B5es-removebg-preview.png" alt="Conexões — um programa para todos" />
+            <img class="site-logo footer-logo" id="footer-logo" src="https://res.cloudinary.com/ge9yksty/image/upload/v1790776288/Conex%C3%B5es-removebg-preview.png" alt="Conexões — um programa para todos" />
           </a>
         </div>
       </div>
@@ -126,6 +159,11 @@
   <script src="dados.js" defer></script>
   <script src="curso-conteudo.js" defer></script>
   <script src="curso.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <nav id="flutuantes" class="flutuantes" aria-label="Contato rápido e tradução em Libras"></nav>
+
+  <script src="assets/js/vlibras.js" defer></script>
+  <script src="assets/js/userway.js" defer></script>
+  <script src="assets/js/whatsapp.js" defer></script>
 </body>
 </html>

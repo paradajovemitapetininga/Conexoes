@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d4d70" />
+  <meta name="description" content="Declaração de acessibilidade do site Conexões Polo 1: medidas adoptadas, recursos disponíveis e canal de contato." />
+  <link rel="icon" type="image/x-icon" href="https://res.cloudinary.com/ge9yksty/image/upload/v1790778059/ChatGPT_Image_30_de_set._de_2026_11_20_00.png">
+  <title>Declaração de acessibilidade — Conexões Polo 1</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="assets/css/acessibilidade.css" />
+
+  <script>
+    (function () {
+      try {
+        var p = JSON.parse(localStorage.getItem('conexoes-acessibilidade') || '{}');
+        var h = document.documentElement;
+        h.setAttribute('data-texto', String(p.texto || 1));
+        h.setAttribute('data-espaco-linha', p.espacoLinha ? 'sim' : 'nao');
+        h.setAttribute('data-espaco-letra', p.espacoLetra ? 'sim' : 'nao');
+        h.setAttribute('data-alto-contraste', p.altoContraste ? 'sim' : 'nao');
+        h.setAttribute('data-modo-leitura', p.modoLeitura ? 'sim' : 'nao');
+        h.setAttribute('data-sem-movimento', p.semMovimento ? 'sim' : 'nao');
+        h.setAttribute('data-links-destacados', p.linksDestacados ? 'sim' : 'nao');
+        h.setAttribute('data-fonte-dislexia', p.fonteDislexia ? 'sim' : 'nao');
+      } catch (e) { /* segue o padrão */ }
+    })();
+  </script>
+
+  <script src="assets/js/site-config.js" defer></script>
+  <script src="assets/js/acessibilidade.js" defer></script>
+</head>
+<body class="pagina-curso">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo principal</a>
+
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a class="brand" href="index.html" aria-label="Conexões Polo 1, início">
+        <img class="site-logo" src="https://res.cloudinary.com/ge9yksty/image/upload/v1790778109/ChatGPT_Image_30_de_set._de_2026__11_19_14-removebg-preview.png" alt="Conexões — um programa para todos" />
+      </a>
+      <div class="nav-acoes">
+        <button type="button" class="botao-acessibilidade" id="botao-acessibilidade" aria-haspopup="dialog" aria-label="Preferências de acessibilidade">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="4.6" r="1.9" />
+            <path d="M4.4 8.4c2.5.9 5.1 1.4 7.6 1.4s5.1-.5 7.6-1.4" />
+            <path d="M12 9.8v4.4M12 14.2l-2.6 6.2M12 14.2l2.6 6.2" />
+          </svg>
+          <span>Acessibilidade</span>
+        </button>
+        <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+      <nav id="site-nav" class="site-nav" aria-label="Navegação principal">
+        <a href="index.html#sobre">Sobre</a>
+        <a href="index.html#cursos">Cursos</a>
+        <a href="index.html#contato">Contato</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo" class="pagina-curso-main" tabindex="-1">
+    <div class="container">
+      <article class="curso">
+        <div class="curso-topo">
+          <a class="curso-voltar" href="index.html">
+            <span aria-hidden="true">←</span> Voltar para a página inicial
+          </a>
+        </div>
+        <header class="curso-cabecalho">
+          <h1 class="curso-titulo">Declaração de acessibilidade</h1>
+        </header>
+
+        <div class="curso-apresentacao">
+          <div class="curso-apresentacao-texto">
+            <div class="curso-texto">
+              <p>O Conexões – Polo 1 se preocupa com a acessibilidade digital. Esta declaração descreve o que foi feito para que o site possa ser usado por pessoas com deficiência visual, auditiva, física ou motora, intelectual, cognitiva e neurodivergente, incluindo pessoas com dislexia e TDAH.</p>
+
+              <h2 class="curso-secao-titulo" style="justify-content:flex-start">Contraste e leitura</h2>
+              <ul>
+                <li>Textos, botões e etiquetas seguem a referência WCAG 2.2 nível AA, com contraste verificado por ferramenta automática (axe-core) e por revisão manual.</li>
+                <li>A fonte pode ser ampliada em três tamanhos pelo painel <strong>Acessibilidade</strong>, sem perda de conteúdo.</li>
+                <li>É possível aumentar o espaçamento entre linhas, letras e palavras, usar uma fonte de leitura ampliada, ativar alto contraste e um modo de leitura simplificado.</li>
+                <li>As escolhas ficam salvas no navegador, sem necessidade de conta.</li>
+              </ul>
+
+              <h2 class="curso-secao-titulo" style="justify-content:flex-start">Navegação por teclado e leitores de tela</h2>
+              <ul>
+                <li>Todo o conteúdo pode ser percorrido com o teclado, na ordem lógica, com foco sempre visível.</li>
+                <li>Há um link “Pular para o conteúdo principal” no início de cada página.</li>
+                <li>Imagens têm texto alternativo, os campos de formulário são identificados e as regiões de resultado são anunciadas por leitores de tela.</li>
+                <li>O site funciona com NVDA (Windows), VoiceOver (macOS e iOS) e TalkBack (Android).</li>
+              </ul>
+
+              <h2 class="curso-secao-titulo" style="justify-content:flex-start">Libras e audição</h2>
+              <ul>
+                <li>O avatar 3D do VLibras traduz o conteúdo da página para Libras. Selecione o texto e toque no avatar.</li>
+                <li>As informações essenciais também estão disponíveis por escrito: nenhuma informação do site depende apenas de som ou apenas de imagem.</li>
+              </ul>
+
+              <h2 class="curso-secao-titulo" style="justify-content:flex-start">Movimento e atenção</h2>
+              <ul>
+                <li>Não há animações automáticas, contagens regressivas nem elementos piscando.</li>
+                <li>As transições podem ser desligadas pelo painel de acessibilidade ou automaticamente quando o sistema pede “reduzir movimento”.</li>
+              </ul>
+
+              <h2 class="curso-secao-titulo" style="justify-content:flex-start">Contato</h2>
+              <p>Se você encontrar alguma barreira de acessibilidade neste site, escreva para o Conexões – Polo 1 pelo <a href="https://wa.me/551533731002" target="_blank" rel="noopener noreferrer">WhatsApp (15) 3373-1002</a> ou compareça à unidade, na R. Itapeva, 395 – Vila Arruda, Itapetininga – SP, 18212-180.</p>
+              <p>Esta declaração foi preparada em 23 de novembro de 2026.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer id="contato" class="site-footer">
+    <div class="container footer-content">
+      <div class="footer-top-text">
+        <h2>Conexões – Polo 1</h2>
+        <p class="footer-title">Entre em contato conosco</p>
+      </div>
+      <div class="footer-body-grid">
+        <div class="footer-info">
+          <p>Tem dúvidas sobre as atividades, inscrições ou horários? Entre em contato com o Conexões – Polo 1.</p>
+          <p><strong>WhatsApp:</strong> <a href="https://wa.me/551533731002">(15) 3373-1002</a></p>
+          <p><strong>Atendimento:</strong> Conexões – Polo 1, Itapetininga – SP</p>
+          <p><strong>Instagram:</strong> @conexoes1.itape</p>
+        </div>
+        <div class="footer-schedule">
+          <h2>Atendimento</h2>
+          <p>Segunda a sexta-feira<br />Das 8h às 20h<br /><span class="footer-muted">Exceto feriados.</span></p>
+        </div>
+        <div class="footer-brand-box">
+          <a class="brand brand-light" href="index.html">
+            <img class="site-logo footer-logo" src="https://res.cloudinary.com/ge9yksty/image/upload/v1790776288/Conex%C3%B5es-removebg-preview.png" alt="Conexões — um programa para todos" />
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 Conexões Polo 1</span>
+      <span>Informação sujeita à atualização pela instituição.</span>
+    </div>
+  </footer>
+
+  <nav id="flutuantes" class="flutuantes" aria-label="Contato rápido e tradução em Libras"></nav>
+
+  <script src="assets/js/vlibras.js" defer></script>
+  <script src="assets/js/userway.js" defer></script>
+  <script src="assets/js/whatsapp.js" defer></script>
+</body>
+</html>
