@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-auth="required">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Gerenciamento dos horários das oficinas do Conexões Polo 1.">
+    <title>Horários | Painel administrativo — Conexões Polo 1</title>
+    <link rel="stylesheet" href="css/admin.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+
+    <noscript>
+        <style>html[data-auth="required"] body { visibility: visible; }</style>
+    </noscript>
+
+    <!-- Autenticação carregada no <head> para validar a sessão antes de exibir a página -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabaseClient.js"></script>
+    <script src="js/authService.js"></script>
+    <script src="js/guard.js"></script>
+</head>
+
+<body>
+    <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="cabecalho">
+        <div class="cabecalho__interno">
+            <div class="marca">
+                <span class="marca__titulo">Conexões Polo 1</span>
+                <span class="marca__subtitulo">Painel administrativo</span>
+            </div>
+
+            <div class="cabecalho__usuario">
+                <div class="usuario">
+                    <span class="usuario__nome" id="usuario-nome">Carregando…</span>
+                    <span class="usuario__email" id="usuario-email"></span>
+                </div>
+                <span class="etiqueta" id="usuario-papel">—</span>
+                <button type="button" class="btn btn--contorno-claro" id="logout">Sair</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="layout">
+        <nav class="lateral" aria-label="Navegação do painel">
+            <ul class="lateral__lista">
+                <li><a class="lateral__link" href="index.html">Painel</a></li>
+                <li><a class="lateral__link" href="cursos.html">Cursos</a></li>
+                <li><a class="lateral__link" href="horarios.html" aria-current="page">Horários</a></li>
+                <li><a class="lateral__link" href="categorias.html">Categorias</a></li>
+                <li><a class="lateral__link" href="professores.html">Professores</a></li>
+                <li><a class="lateral__link" href="historico.html">Histórico</a></li>
+                <li data-requer-papel="administrador"><a class="lateral__link" href="administradores.html">Administradores</a></li>
+            </ul>
+        </nav>
+
+        <main class="conteudo" id="conteudo" tabindex="-1">
+            <div class="cabecalho-pagina">
+                <div>
+                    <h1>Horários</h1>
+                    <p>Organize os dias, as horas e os professores de cada curso.</p>
+                </div>
+                <button type="button" class="btn btn--primario" id="novo-horario" hidden>Novo horário</button>
+            </div>
+
+            <p class="feedback" id="feedback-horarios" role="status" aria-live="polite"></p>
+            <p class="feedback feedback--erro" id="erro-horarios" role="alert"></p>
+
+            <section class="cartao" aria-labelledby="titulo-lista-horarios">
+                <h2 id="titulo-lista-horarios">Horários cadastrados</h2>
+
+                <div class="filtros">
+                    <div class="campo">
+                        <label for="filtro-curso">Curso</label>
+                        <select id="filtro-curso">
+                            <option value="">Todos os cursos</option>
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label for="filtro-dia">Dia da semana</label>
+                        <select id="filtro-dia">
+                            <option value="">Todos os dias</option>
+                            <option value="0">Domingo</option>
+                            <option value="1">Segunda-feira</option>
+                            <option value="2">Terça-feira</option>
+                            <option value="3">Quarta-feira</option>
+                            <option value="4">Quinta-feira</option>
+                            <option value="5">Sexta-feira</option>
+                            <option value="6">Sábado</option>
+                        </select>
+                    </div>
+                </div>
+
+                <p class="contagem" id="contagem-horarios" role="status" aria-live="polite">Carregando horários…</p>
+
+                <div id="lista-horarios">
+                    <div class="estado-vazio">Carregando horários…</div>
+                </div>
+            </section>
+
+            <section class="cartao" id="formulario-horario" hidden tabindex="-1" aria-labelledby="titulo-formulario-horario">
+                <h2 id="titulo-formulario-horario">Novo horário</h2>
+
+                <form class="formulario" id="form-horario" novalidate>
+                    <p class="feedback feedback--erro" id="erro-form-horario" role="alert"></p>
+
+                    <div class="campo">
+                        <label for="campo-horario-oficina">Curso <span class="obrigatorio">obrigatório</span></label>
+                        <select id="campo-horario-oficina" name="oficina_id" required
+                            aria-describedby="erro-horario-oficina">
+                            <option value="">Selecione um curso</option>
+                        </select>
+                        <p class="erro-campo" id="erro-horario-oficina" role="alert"></p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-horario-professor">Professor</label>
+                        <select id="campo-horario-professor" name="professor_id"
+                            aria-describedby="erro-horario-professor">
+                            <option value="">Sem professor definido</option>
+                        </select>
+                        <p class="erro-campo" id="erro-horario-professor" role="alert"></p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-horario-dia">Dia da semana <span class="obrigatorio">obrigatório</span></label>
+                        <select id="campo-horario-dia" name="dia_semana" required
+                            aria-describedby="erro-horario-dia">
+                            <option value="">Selecione o dia</option>
+                            <option value="0">Domingo</option>
+                            <option value="1">Segunda-feira</option>
+                            <option value="2">Terça-feira</option>
+                            <option value="3">Quarta-feira</option>
+                            <option value="4">Quinta-feira</option>
+                            <option value="5">Sexta-feira</option>
+                            <option value="6">Sábado</option>
+                        </select>
+                        <p class="erro-campo" id="erro-horario-dia" role="alert"></p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-horario-inicio">Hora de início <span class="obrigatorio">obrigatório</span></label>
+                        <input type="time" id="campo-horario-inicio" name="hora_inicio" required
+                            aria-describedby="erro-horario-inicio">
+                        <p class="erro-campo" id="erro-horario-inicio" role="alert"></p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-horario-fim">Hora de término <span class="obrigatorio">obrigatório</span></label>
+                        <input type="time" id="campo-horario-fim" name="hora_fim" required
+                            aria-describedby="erro-horario-fim">
+                        <p class="erro-campo" id="erro-horario-fim" role="alert"></p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-horario-status">Situação das vagas</label>
+                        <input type="text" id="campo-horario-status" name="status" list="lista-status"
+                            placeholder="Ex.: Vagas disponíveis" aria-describedby="ajuda-horario-status">
+                        <datalist id="lista-status">
+                            <option value="Vagas disponíveis"></option>
+                            <option value="Últimas vagas"></option>
+                            <option value="Vagas esgotadas"></option>
+                            <option value="Lista de espera"></option>
+                            <option value="Turma confirmada"></option>
+                        </datalist>
+                        <p class="ajuda" id="ajuda-horario-status">Opcional. Quando ficar em branco, o servidor usa “Vagas disponíveis”.</p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-horario-observacao">Observação</label>
+                        <textarea id="campo-horario-observacao" name="observacao" rows="3"
+                            placeholder="Ex.: Trazer garrafa de água"
+                            aria-describedby="ajuda-horario-observacao"></textarea>
+                        <p class="ajuda" id="ajuda-horario-observacao">Opcional. Aparece na página pública do curso.</p>
+                    </div>
+
+                    <div class="campo campo--checkbox">
+                        <input type="checkbox" id="campo-horario-ativo" name="ativo" checked>
+                        <label for="campo-horario-ativo">Publicar o horário no site</label>
+                    </div>
+
+                    <div class="formulario__acoes">
+                        <button type="button" class="btn btn--neutro" id="cancelar-horario">Cancelar</button>
+                        <button type="submit" class="btn btn--primario" id="salvar-horario">Cadastrar horário</button>
+                    </div>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <footer class="rodape">
+        <p>Conexões Polo 1 — centro comunitário de Itapetininga/SP.</p>
+    </footer>
+
+    <script src="js/ui.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/confirmarSenha.js"></script>
+    <script src="js/pages/horarios.js"></script>
+</body>
+
+</html>

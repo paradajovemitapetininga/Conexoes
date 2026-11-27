@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-auth="guest">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Acesso restrito ao painel administrativo do Conexões Polo 1.">
+    <title>Entrar | Painel administrativo — Conexões Polo 1</title>
+    <link rel="stylesheet" href="css/admin.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+
+    <main class="login-tela" id="conteudo" tabindex="-1">
+        <div class="login-tela__caixa">
+            <p class="login-tela__marca">Conexões Polo 1</p>
+            <h1 class="login-tela__titulo">Entrar no painel</h1>
+            <p class="login-tela__texto">
+                O painel administrativo é de uso restrito à equipe do centro comunitário.
+                Entre com o e-mail e a senha cadastrados para você.
+            </p>
+
+            <p class="feedback feedback--erro" id="login-erro" role="alert"></p>
+
+            <form class="formulario" id="form-login" novalidate>
+                <div class="campo">
+                    <label for="campo-email">E-mail <span class="obrigatorio">obrigatório</span></label>
+                    <input type="email" id="campo-email" name="email" autocomplete="username"
+                        placeholder="voce@conexoespolo1.org.br" required aria-describedby="erro-email">
+                    <p class="erro-campo" id="erro-email" role="alert"></p>
+                </div>
+
+                <div class="campo">
+                    <label for="campo-senha">Senha <span class="obrigatorio">obrigatório</span></label>
+                    <input type="password" id="campo-senha" name="senha" autocomplete="current-password"
+                        required aria-describedby="erro-senha">
+                    <p class="erro-campo" id="erro-senha" role="alert"></p>
+                </div>
+
+                <div class="formulario__acoes">
+                    <button type="submit" class="btn btn--primario" id="entrar">Entrar</button>
+                </div>
+            </form>
+
+            <a class="login-tela__voltar" href="../index.html">Voltar para o site público</a>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabaseClient.js"></script>
+    <script src="js/authService.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/pages/login.js"></script>
+</body>
+
+</html>

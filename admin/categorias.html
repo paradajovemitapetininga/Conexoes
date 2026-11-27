@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-auth="required">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Gerenciamento das categorias de cursos do Conexões Polo 1.">
+    <title>Categorias | Painel administrativo — Conexões Polo 1</title>
+    <link rel="stylesheet" href="css/admin.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+
+    <noscript>
+        <style>html[data-auth="required"] body { visibility: visible; }</style>
+    </noscript>
+
+    <!-- Autenticação carregada no <head> para validar a sessão antes de exibir a página -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabaseClient.js"></script>
+    <script src="js/authService.js"></script>
+    <script src="js/guard.js"></script>
+</head>
+
+<body>
+    <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="cabecalho">
+        <div class="cabecalho__interno">
+            <div class="marca">
+                <span class="marca__titulo">Conexões Polo 1</span>
+                <span class="marca__subtitulo">Painel administrativo</span>
+            </div>
+
+            <div class="cabecalho__usuario">
+                <div class="usuario">
+                    <span class="usuario__nome" id="usuario-nome">Carregando…</span>
+                    <span class="usuario__email" id="usuario-email"></span>
+                </div>
+                <span class="etiqueta" id="usuario-papel">—</span>
+                <button type="button" class="btn btn--contorno-claro" id="logout">Sair</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="layout">
+        <nav class="lateral" aria-label="Navegação do painel">
+            <ul class="lateral__lista">
+                <li><a class="lateral__link" href="index.html">Painel</a></li>
+                <li><a class="lateral__link" href="cursos.html">Cursos</a></li>
+                <li><a class="lateral__link" href="horarios.html">Horários</a></li>
+                <li><a class="lateral__link" href="categorias.html" aria-current="page">Categorias</a></li>
+                <li><a class="lateral__link" href="professores.html">Professores</a></li>
+                <li><a class="lateral__link" href="historico.html">Histórico</a></li>
+                <li data-requer-papel="administrador"><a class="lateral__link" href="administradores.html">Administradores</a></li>
+            </ul>
+        </nav>
+
+        <main class="conteudo" id="conteudo" tabindex="-1">
+            <div class="cabecalho-pagina">
+                <div>
+                    <h1>Categorias</h1>
+                    <p>Os grupos usados para organizar os cursos nos filtros do site.</p>
+                </div>
+                <button type="button" class="btn btn--primario" id="nova-categoria" hidden>Nova categoria</button>
+            </div>
+
+            <p class="feedback" id="feedback-categorias" role="status" aria-live="polite"></p>
+            <p class="feedback feedback--erro" id="erro-categorias" role="alert"></p>
+
+            <section class="cartao" aria-labelledby="titulo-lista-categorias">
+                <h2 id="titulo-lista-categorias">Categorias cadastradas</h2>
+
+                <div class="filtros">
+                    <div class="campo">
+                        <label for="filtro-categoria-busca">Buscar por nome</label>
+                        <input type="search" id="filtro-categoria-busca" placeholder="Ex.: Dança">
+                    </div>
+                </div>
+
+                <p class="contagem" id="contagem-categorias" role="status" aria-live="polite">Carregando categorias…</p>
+
+                <div class="tabela-envolve" role="region" aria-label="Tabela de categorias" tabindex="0">
+                    <table class="tabela">
+                        <caption class="visualmente-oculto">Categorias de cursos cadastradas</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Categoria</th>
+                                <th scope="col">Situação</th>
+                                <th scope="col">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-categorias">
+                            <tr>
+                                <td colspan="3" class="estado-vazio">Carregando categorias…</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="cartao" id="formulario-categoria" hidden tabindex="-1" aria-labelledby="titulo-formulario-categoria">
+                <h2 id="titulo-formulario-categoria">Nova categoria</h2>
+
+                <form class="formulario" id="form-categoria" novalidate>
+                    <p class="feedback feedback--erro" id="erro-form-categoria" role="alert"></p>
+
+                    <div class="campo">
+                        <label for="campo-categoria-nome">Nome da categoria <span class="obrigatorio">obrigatório</span></label>
+                        <input type="text" id="campo-categoria-nome" name="nome" maxlength="80" required
+                            placeholder="Ex.: Dança" aria-describedby="erro-categoria-nome">
+                        <p class="erro-campo" id="erro-categoria-nome" role="alert"></p>
+                    </div>
+
+                    <div class="campo campo--checkbox">
+                        <input type="checkbox" id="campo-categoria-ativo" name="ativo" checked>
+                        <label for="campo-categoria-ativo">Exibir a categoria no site</label>
+                    </div>
+
+                    <div class="formulario__acoes">
+                        <button type="button" class="btn btn--neutro" id="cancelar-categoria">Cancelar</button>
+                        <button type="submit" class="btn btn--primario" id="salvar-categoria">Cadastrar categoria</button>
+                    </div>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <footer class="rodape">
+        <p>Conexões Polo 1 — centro comunitário de Itapetininga/SP.</p>
+    </footer>
+
+    <script src="js/ui.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/confirmarSenha.js"></script>
+    <script src="js/pages/categorias.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-auth="required">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Gestão dos acessos ao painel administrativo do Conexões Polo 1.">
+    <title>Administradores | Painel administrativo — Conexões Polo 1</title>
+    <link rel="stylesheet" href="css/admin.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+
+    <noscript>
+        <style>html[data-auth="required"] body { visibility: visible; }</style>
+    </noscript>
+
+    <!-- Autenticação carregada no <head> para validar a sessão antes de exibir a página -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabaseClient.js"></script>
+    <script src="js/authService.js"></script>
+    <script src="js/guard.js"></script>
+</head>
+
+<body>
+    <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="cabecalho">
+        <div class="cabecalho__interno">
+            <div class="marca">
+                <span class="marca__titulo">Conexões Polo 1</span>
+                <span class="marca__subtitulo">Painel administrativo</span>
+            </div>
+
+            <div class="cabecalho__usuario">
+                <div class="usuario">
+                    <span class="usuario__nome" id="usuario-nome">Carregando…</span>
+                    <span class="usuario__email" id="usuario-email"></span>
+                </div>
+                <span class="etiqueta" id="usuario-papel">—</span>
+                <button type="button" class="btn btn--contorno-claro" id="logout">Sair</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="layout">
+        <nav class="lateral" aria-label="Navegação do painel">
+            <ul class="lateral__lista">
+                <li><a class="lateral__link" href="index.html">Painel</a></li>
+                <li><a class="lateral__link" href="cursos.html">Cursos</a></li>
+                <li><a class="lateral__link" href="horarios.html">Horários</a></li>
+                <li><a class="lateral__link" href="categorias.html">Categorias</a></li>
+                <li><a class="lateral__link" href="professores.html">Professores</a></li>
+                <li><a class="lateral__link" href="historico.html">Histórico</a></li>
+                <li data-requer-papel="administrador">
+                    <a class="lateral__link" href="administradores.html" aria-current="page">Administradores</a>
+                </li>
+            </ul>
+        </nav>
+
+        <main class="conteudo" id="conteudo" tabindex="-1">
+            <div class="cabecalho-pagina">
+                <div>
+                    <h1>Administradores</h1>
+                    <p>Quem tem acesso ao painel administrativo e o que cada pessoa pode fazer.</p>
+                </div>
+                <button type="button" class="btn btn--primario" id="novo-administrador">Novo acesso</button>
+            </div>
+
+            <p class="aviso">
+                <strong>Atenção: o cadastro de administradores não é público.</strong>
+                Estas contas existem apenas dentro do Supabase Authentication e o papel de cada uma é gravado
+                no servidor. Compartilhe os acessos pelo e-mail cadastrado e repasse a senha provisória
+                em mãos, nunca por mensagem aberta.
+            </p>
+
+            <p class="feedback" id="feedback-administradores" role="status" aria-live="polite"></p>
+            <p class="feedback feedback--erro" id="erro-administradores" role="alert"></p>
+
+            <section class="cartao" aria-labelledby="titulo-lista-administradores">
+                <h2 id="titulo-lista-administradores">Acessos cadastrados</h2>
+
+                <p class="contagem" id="contagem-administradores" role="status" aria-live="polite">Carregando os acessos…</p>
+
+                <div class="tabela-envolve" role="region" aria-label="Tabela de acessos ao painel" tabindex="0">
+                    <table class="tabela">
+                        <caption class="visualmente-oculto">Contas com acesso ao painel administrativo</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Nome</th>
+                                <th scope="col">E-mail</th>
+                                <th scope="col">Papel</th>
+                                <th scope="col">Situação</th>
+                                <th scope="col">Criado em</th>
+                                <th scope="col">Último acesso</th>
+                                <th scope="col">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-administradores">
+                            <tr>
+                                <td colspan="7" class="estado-vazio">Carregando os acessos…</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="paginacao-administradores"></div>
+            </section>
+
+            <section class="cartao" id="formulario-administrador" hidden tabindex="-1" aria-labelledby="titulo-formulario-administrador">
+                <h2 id="titulo-formulario-administrador">Novo acesso</h2>
+
+                <form class="formulario" id="form-administrador" novalidate>
+                    <p class="feedback feedback--erro" id="erro-form-administrador" role="alert"></p>
+
+                    <div class="campo">
+                        <label for="campo-administrador-nome">Nome <span class="obrigatorio">obrigatório</span></label>
+                        <input type="text" id="campo-administrador-nome" name="nome" maxlength="100" required
+                            placeholder="Ex.: Ana Ribeiro" aria-describedby="erro-administrador-nome">
+                        <p class="erro-campo" id="erro-administrador-nome" role="alert"></p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-administrador-email">E-mail <span class="obrigatorio">obrigatório</span></label>
+                        <input type="email" id="campo-administrador-email" name="email" autocomplete="off" required
+                            placeholder="pessoa@exemplo.org.br" aria-describedby="erro-administrador-email">
+                        <p class="erro-campo" id="erro-administrador-email" role="alert"></p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-administrador-senha">Senha</label>
+                        <input type="password" id="campo-administrador-senha" name="senha" autocomplete="new-password"
+                            placeholder="Senha provisória" aria-describedby="erro-administrador-senha ajuda-senha-administrador">
+                        <p class="erro-campo" id="erro-administrador-senha" role="alert"></p>
+                        <p class="ajuda" id="ajuda-senha-administrador">
+                            Mínimo de 8 caracteres. Repasse ao usuário com segurança.
+                        </p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-administrador-papel">Papel <span class="obrigatorio">obrigatório</span></label>
+                        <select id="campo-administrador-papel" name="papel" required
+                            aria-describedby="erro-administrador-papel ajuda-papel-administrador">
+                            <option value="leitor">Leitor — só consulta</option>
+                            <option value="editor">Editor — gerencia o catálogo</option>
+                            <option value="administrador">Administrador — acesso total</option>
+                        </select>
+                        <p class="erro-campo" id="erro-administrador-papel" role="alert"></p>
+                        <p class="ajuda" id="ajuda-papel-administrador">
+                            O editor não pode excluir registros nem abrir esta página.
+                        </p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-administrador-status">Situação <span class="obrigatorio">obrigatório</span></label>
+                        <select id="campo-administrador-status" name="status" required
+                            aria-describedby="erro-administrador-status">
+                            <option value="ativo">Ativo</option>
+                            <option value="inativo">Inativo</option>
+                        </select>
+                        <p class="erro-campo" id="erro-administrador-status" role="alert"></p>
+                    </div>
+
+                    <div class="formulario__acoes">
+                        <button type="button" class="btn btn--neutro" id="cancelar-administrador">Cancelar</button>
+                        <button type="submit" class="btn btn--primario" id="salvar-administrador">Criar acesso</button>
+                    </div>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <footer class="rodape">
+        <p>Conexões Polo 1 — centro comunitário de Itapetininga/SP.</p>
+    </footer>
+
+    <script src="js/ui.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/confirmarSenha.js"></script>
+    <script src="js/pages/administradores.js"></script>
+</body>
+
+</html>

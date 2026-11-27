@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-auth="required">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Painel administrativo do Conexões Polo 1: cursos, horários, categorias e professores.">
+    <title>Painel inicial | Painel administrativo — Conexões Polo 1</title>
+    <link rel="stylesheet" href="css/admin.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+
+    <noscript>
+        <style>html[data-auth="required"] body { visibility: visible; }</style>
+    </noscript>
+
+    <!-- Autenticação carregada no <head> para validar a sessão antes de exibir a página -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabaseClient.js"></script>
+    <script src="js/authService.js"></script>
+    <script src="js/guard.js"></script>
+</head>
+
+<body>
+    <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="cabecalho">
+        <div class="cabecalho__interno">
+            <div class="marca">
+                <span class="marca__titulo">Conexões Polo 1</span>
+                <span class="marca__subtitulo">Painel administrativo</span>
+            </div>
+
+            <div class="cabecalho__usuario">
+                <div class="usuario">
+                    <span class="usuario__nome" id="usuario-nome">Carregando…</span>
+                    <span class="usuario__email" id="usuario-email"></span>
+                </div>
+                <span class="etiqueta" id="usuario-papel">—</span>
+                <button type="button" class="btn btn--contorno-claro" id="logout">Sair</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="layout">
+        <nav class="lateral" aria-label="Navegação do painel">
+            <ul class="lateral__lista">
+                <li><a class="lateral__link" href="index.html" aria-current="page">Painel</a></li>
+                <li><a class="lateral__link" href="cursos.html">Cursos</a></li>
+                <li><a class="lateral__link" href="horarios.html">Horários</a></li>
+                <li><a class="lateral__link" href="categorias.html">Categorias</a></li>
+                <li><a class="lateral__link" href="professores.html">Professores</a></li>
+                <li><a class="lateral__link" href="historico.html">Histórico</a></li>
+                <li data-requer-papel="administrador"><a class="lateral__link" href="administradores.html">Administradores</a></li>
+            </ul>
+        </nav>
+
+        <main class="conteudo" id="conteudo" tabindex="-1">
+            <div class="cabecalho-pagina">
+                <div>
+                    <h1>Painel inicial</h1>
+                    <p>Visão geral do catálogo de cursos do Conexões Polo 1.</p>
+                </div>
+                <button type="button" class="btn btn--neutro" id="recarregar-painel">Atualizar</button>
+            </div>
+
+            <p class="feedback" id="feedback-painel" role="status" aria-live="polite"></p>
+            <p class="feedback feedback--erro" id="erro-painel" role="alert"></p>
+
+            <section class="cartao" aria-labelledby="titulo-indicadores">
+                <h2 id="titulo-indicadores">Indicadores</h2>
+
+                <p class="aviso" id="aviso-indicadores" hidden></p>
+
+                <div class="kpis">
+                    <div class="kpi">
+                        <p class="kpi__rotulo">Cursos</p>
+                        <span class="kpi__valor" id="kpi-cursos">—</span>
+                        <p class="kpi__detalhe" id="kpi-cursos-detalhe"></p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi__rotulo">Cursos ativos</p>
+                        <span class="kpi__valor" id="kpi-cursos-ativos">—</span>
+                        <p class="kpi__detalhe" id="kpi-cursos-ativos-detalhe"></p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi__rotulo">Horários</p>
+                        <span class="kpi__valor" id="kpi-horarios">—</span>
+                        <p class="kpi__detalhe" id="kpi-horarios-detalhe"></p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi__rotulo">Categorias</p>
+                        <span class="kpi__valor" id="kpi-categorias">—</span>
+                        <p class="kpi__detalhe" id="kpi-categorias-detalhe"></p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi__rotulo">Professores</p>
+                        <span class="kpi__valor" id="kpi-professores">—</span>
+                        <p class="kpi__detalhe" id="kpi-professores-detalhe"></p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi__rotulo">Alterações (7 dias)</p>
+                        <span class="kpi__valor" id="kpi-alteracoes">—</span>
+                        <p class="kpi__detalhe" id="kpi-alteracoes-detalhe"></p>
+                    </div>
+                </div>
+            </section>
+
+            <div class="colunas">
+                <section class="cartao" aria-labelledby="titulo-recentes">
+                    <h2 id="titulo-recentes">Últimas alterações</h2>
+                    <ul class="lista-alteracoes" id="ultimas-alteracoes">
+                        <li class="estado-vazio">Carregando as últimas alterações…</li>
+                    </ul>
+                    <p><a href="historico.html">Ver o histórico completo</a></p>
+                </section>
+
+                <section class="cartao" aria-labelledby="titulo-atalhos">
+                    <h2 id="titulo-atalhos">Atalhos</h2>
+                    <ul class="atalhos">
+                        <li>
+                            <a href="cursos.html">
+                                <strong>Cursos</strong>
+                                <span>Cadastrar, editar e organizar os cursos.</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="horarios.html">
+                                <strong>Horários</strong>
+                                <span>Dias, horas e professores de cada curso.</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="categorias.html">
+                                <strong>Categorias</strong>
+                                <span>Os grupos usados nos filtros do site.</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="professores.html">
+                                <strong>Professores</strong>
+                                <span>Quem ministra as oficinas.</span>
+                            </a>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <footer class="rodape">
+        <p>Conexões Polo 1 — centro comunitário de Itapetininga/SP.</p>
+    </footer>
+
+    <script src="js/ui.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/confirmarSenha.js"></script>
+    <script src="js/pages/painel.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,156 @@
+# Painel administrativo — Conexões Polo 1
+
+Front-end do painel administrativo do site **Conexões Polo 1** (centro comunitário de
+Itapetininga/SP). O painel cuida do catálogo de cursos, horários, categorias e
+professores, do histórico de alterações e do cadastro de acessos.
+
+Tecnologia: **HTML5 + CSS3 + JavaScript puro (vanilla)**. Sem frameworks, sem
+bundler, sem `npm install` e sem etapa de build. Tudo o que o navegador
+precisa está nos próprios arquivos desta pasta.
+
+---
+
+## 1. Como rodar localmente
+
+O painel precisa ser servido por HTTP (o SDK do Supabase não funciona em
+`file://`). Qualquer servidor estático serve:
+
+```bash
+cd /workspace/entrega          # a pasta que contém admin/
+python3 -m http.server 8000   # ou: npx serve .  |  php -S localhost:8000
+```
+
+Depois abra:
+
+- painel inicial: <http://localhost:8000/admin/>
+- login: <http://localhost:8000/admin/login.html>
+
+O painel espera ser publicado no caminho **`/admin/`** do site (é de lá que a
+barra de navegação e o botão “Voltar para o site” fazem referência).
+
+> O SDK do `supabase-js` vem do CDN (`cdn.jsdelivr.net`). Em ambientes sem
+> internet, baixe o arquivo `supabase.min.js` e troque a tag `<script>` nas
+> páginas por um caminho local.
+
+## 2. Configuração
+
+As credenciais públicas ficam em **`js/config.js`**:
+
+```js
+const SUPABASE_URL = "https://cuameefomltdijuygzoy.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_7lLG9eRfGVc3PKp19b1Ogg_eFnEiORu";
+```
+
+A `SUPABASE_ANON_KEY` é a chave *publishable* do projeto: ela pode ficar no
+navegador (só concede leitura pública e acesso ao RLS). **A `service_role key`
+nunca aparece aqui nem em qualquer outro arquivo do painel** — as escritas
+passam pelas Edge Functions `admin-ops` e `admin-usuarios`, que rodam no
+servidor do Supabase.
+
+Antes de usar o painel, é preciso ter no Supabase:
+
+1. as migrations aplicadas (`supabase/migrations/`): colunas, RLS, auditoria e
+   a função `admin_executar`;
+2. as Edge Functions `admin-ops` e `admin-usuarios` publicadas;
+3. pelo menos um usuário com `app_metadata.papel` = `administrador`
+   (o primeiro administrador pode ser criado pelo bootstrap da função, usando o
+   segredo `ADMIN_SETUP_TOKEN`).
+
+## 3. Estrutura
+
+```
+admin/
+├── login.html            entrada no painel (sem guarda de sessão)
+├── index.html            painel inicial: indicadores e últimas alterações
+├── cursos.html           cursos (busca, filtros, slug, arquivar/excluir)
+├── horarios.html         horários agrupados por curso
+├── categorias.html       categorias
+├── professores.html      professores
+├── historico.html        auditoria (paginação, filtros, antes/depois)
+├── administradores.html   acessos ao painel (só administrador)
+├── css/admin.css         folha de estilo do painel
+└── js/
+    ├── config.js           URL e chave pública do Supabase
+    ├── supabaseClient.js   cria o client único (window.supabaseClient)
+    ├── authService.js      login/sessão + regras de papel
+    ├── guard.js            proteção das páginas (redireciona e esconde o body)
+    ├── api.js              leituras (PostgREST) e escritas (Edge Functions)
+    ├── ui.js               utilidades de DOM, formatação e diálogos
+    ├── confirmarSenha.js   diálogo de confirmação de senha
+    └── pages/*.js          um script por página
+```
+
+Os scripts são *scripts clássicos* (sem `import`/`export`), carregados na
+ordem: `config` → `supabaseClient` → `authService` → `guard` no `<head>` e
+`ui` → `api` → `confirmarSenha` → `pages/<página>` no fim do `<body>`.
+
+## 4. Papéis
+
+O papel vem de `user.app_metadata.papel` (gravado **só pelo servidor**):
+
+| Papel | Pode |
+| --- | --- |
+| `administrador` | tudo: gerenciar o catálogo, **excluir** registros e abrir `administradores.html` |
+| `editor` | gerenciar cursos, horários, categorias e professores; **não** exclui e **não** abre `administradores.html` |
+| `leitor` | somente leitura (consulta as listas e o painel, sem botões de escrita) |
+
+O `guard.js` cuida disso:
+
+- sem sessão válida → `login.html`;
+- papel insuficiente para a página → `login.html?redirect=<página>` (e o login
+  devolve a pessoa ao painel inicial quando ela não pode abrir a página pedida);
+- sessão encerrada em outra aba → volta para o login;
+- o `<body>` fica invisível (`html[data-auth="required"]`) até a sessão ser
+  validada, para não piscar conteúdo protegido.
+
+## 5. Confirmação de senha
+
+Toda alteração (criar, editar, arquivar, reativar e excluir) de curso,
+horário, categoria ou professor passa por `js/confirmarSenha.js`:
+
+- `<dialog>` nativo, com foco preso dentro dele;
+- foco inicial no campo de senha (`type="password"`, `autocomplete="current-password"`);
+- `Esc` cancela e limpa o campo;
+- o botão entra em estado de carregamento durante o envio;
+- em caso de erro o diálogo **continua aberto** e a mensagem do servidor
+  aparece ao lado do campo (`aria-invalid` + `role="alert"`);
+- a senha é enviada **uma vez** por HTTPS para a Edge Function `admin-ops` e
+  nunca é gravada em `localStorage`, `sessionStorage`, cookie ou log;
+- ao fechar, o foco volta para o botão que abriu o diálogo.
+
+No servidor a senha é conferida pelo GoTrue e trocada por um token de uso
+único (válido por 5 minutos) que é consumido dentro de `admin_executar`.
+
+## 6. Acessibilidade
+
+O painel foi construído para passar no axe-core (WCAG 2.2 AA):
+
+- link “Pular para o conteúdo” como primeiro elemento focável de cada página;
+- `<label for>` em todos os campos, dica “obrigatório” visível, erros com
+  `aria-describedby` + `aria-invalid="true"` e `role="alert"`;
+- tabelas com `<caption>`, `<th scope="col">` e `<th scope="row">` na coluna do nome;
+- regiões vivas (`role="status"`) para “X registros encontrados” e para o
+  resultado das ações; `role="alert"` para os erros;
+- foco visível em todos os elementos (contorno de 2px com deslocamento);
+- alvos de clique com no mínimo 24×24 px, texto do corpo a partir de 16px e
+  entrelinha 1,5;
+- contraste ≥ 4,5:1 no texto e ≥ 3:1 nas bordas de controles;
+- `prefers-reduced-motion` desliga transições e rolagem suave;
+- a navegação por teclado é completa (inclusive o diálogo de confirmação).
+
+## 7. Limitações conhecidas
+
+- O painel **não cria** dados: ele mostra o que o banco devolve e apresenta
+  estados vazios claros quando não há registros.
+- `admin_indicadores` e `admin_auditoria` só podem ser lidos por
+  administrador/editor (RLS). Para o papel `leitor` o painel mostra “—” nos
+  indicadores e um aviso explicando a restrição.
+- A Edge Function `admin-usuarios` não recebe a senha do administrador (ela já
+  exige sessão com papel de administrador). Por isso, em `administradores.html` a
+  confirmação de exclusão é a confirmação simples, **sem reautenticação** —
+  diferente das demais páginas.
+- O `slug` do curso é gerado pelo servidor e não pode ser editado pelo painel
+  (por isso ele é exibido em modo somente leitura, com botão de cópia).
+- A exclusão de um curso exige que ele não tenha horários; a exclusão de um
+  professor exige que ele não esteja ligado a horários — o painel apenas
+  mostra a mensagem do servidor.

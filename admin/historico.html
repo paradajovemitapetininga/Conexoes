@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-auth="required">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Histórico das alterações feitas no painel administrativo do Conexões Polo 1.">
+    <title>Histórico | Painel administrativo — Conexões Polo 1</title>
+    <link rel="stylesheet" href="css/admin.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+
+    <noscript>
+        <style>html[data-auth="required"] body { visibility: visible; }</style>
+    </noscript>
+
+    <!-- Autenticação carregada no <head> para validar a sessão antes de exibir a página -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabaseClient.js"></script>
+    <script src="js/authService.js"></script>
+    <script src="js/guard.js"></script>
+</head>
+
+<body>
+    <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="cabecalho">
+        <div class="cabecalho__interno">
+            <div class="marca">
+                <span class="marca__titulo">Conexões Polo 1</span>
+                <span class="marca__subtitulo">Painel administrativo</span>
+            </div>
+
+            <div class="cabecalho__usuario">
+                <div class="usuario">
+                    <span class="usuario__nome" id="usuario-nome">Carregando…</span>
+                    <span class="usuario__email" id="usuario-email"></span>
+                </div>
+                <span class="etiqueta" id="usuario-papel">—</span>
+                <button type="button" class="btn btn--contorno-claro" id="logout">Sair</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="layout">
+        <nav class="lateral" aria-label="Navegação do painel">
+            <ul class="lateral__lista">
+                <li><a class="lateral__link" href="index.html">Painel</a></li>
+                <li><a class="lateral__link" href="cursos.html">Cursos</a></li>
+                <li><a class="lateral__link" href="horarios.html">Horários</a></li>
+                <li><a class="lateral__link" href="categorias.html">Categorias</a></li>
+                <li><a class="lateral__link" href="professores.html">Professores</a></li>
+                <li><a class="lateral__link" href="historico.html" aria-current="page">Histórico</a></li>
+                <li data-requer-papel="administrador"><a class="lateral__link" href="administradores.html">Administradores</a></li>
+            </ul>
+        </nav>
+
+        <main class="conteudo" id="conteudo" tabindex="-1">
+            <div class="cabecalho-pagina">
+                <div>
+                    <h1>Histórico de alterações</h1>
+                    <p>Tudo o que a equipe mudou no catálogo, com quem fez e o que mudou.</p>
+                </div>
+            </div>
+
+            <p class="feedback" id="feedback-historico" role="status" aria-live="polite"></p>
+            <p class="feedback feedback--erro" id="erro-historico" role="alert"></p>
+
+            <section class="cartao" aria-labelledby="titulo-lista-historico">
+                <h2 id="titulo-lista-historico">Registros</h2>
+
+                <div class="filtros">
+                    <div class="campo">
+                        <label for="filtro-acao">Ação</label>
+                        <select id="filtro-acao">
+                            <option value="">Todas as ações</option>
+                            <option value="criar">Criou</option>
+                            <option value="atualizar">Atualizou</option>
+                            <option value="arquivar">Arquivou</option>
+                            <option value="reativar">Reativou</option>
+                            <option value="excluir">Excluiu</option>
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label for="filtro-tabela">Tipo de registro</label>
+                        <select id="filtro-tabela">
+                            <option value="">Todos os tipos</option>
+                            <option value="oficinas">Curso</option>
+                            <option value="horarios">Horário</option>
+                            <option value="categorias">Categoria</option>
+                            <option value="professores">Professor</option>
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label for="filtro-busca">Buscar</label>
+                        <input type="search" id="filtro-busca" placeholder="Usuário, registro ou resumo">
+                    </div>
+                </div>
+
+                <p class="contagem" id="contagem-historico" role="status" aria-live="polite">Carregando o histórico…</p>
+
+                <div class="tabela-envolve" role="region" aria-label="Tabela do histórico de alterações" tabindex="0">
+                    <table class="tabela">
+                        <caption class="visualmente-oculto">Histórico das alterações administrativas</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Data e hora</th>
+                                <th scope="col">Usuário</th>
+                                <th scope="col">Papel</th>
+                                <th scope="col">Ação</th>
+                                <th scope="col">Registro</th>
+                                <th scope="col">Nome</th>
+                                <th scope="col">Resumo</th>
+                                <th scope="col">Detalhes</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-historico">
+                            <tr>
+                                <td colspan="8" class="estado-vazio">Carregando o histórico…</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="paginacao-historico"></div>
+            </section>
+        </main>
+    </div>
+
+    <footer class="rodape">
+        <p>Conexões Polo 1 — centro comunitário de Itapetininga/SP.</p>
+    </footer>
+
+    <script src="js/ui.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/confirmarSenha.js"></script>
+    <script src="js/pages/historico.js"></script>
+</body>
+
+</html>

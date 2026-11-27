@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-auth="required">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Gerenciamento dos cursos do Conexões Polo 1.">
+    <title>Cursos | Painel administrativo — Conexões Polo 1</title>
+    <link rel="stylesheet" href="css/admin.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+
+    <noscript>
+        <style>html[data-auth="required"] body { visibility: visible; }</style>
+    </noscript>
+
+    <!-- Autenticação carregada no <head> para validar a sessão antes de exibir a página -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabaseClient.js"></script>
+    <script src="js/authService.js"></script>
+    <script src="js/guard.js"></script>
+</head>
+
+<body>
+    <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="cabecalho">
+        <div class="cabecalho__interno">
+            <div class="marca">
+                <span class="marca__titulo">Conexões Polo 1</span>
+                <span class="marca__subtitulo">Painel administrativo</span>
+            </div>
+
+            <div class="cabecalho__usuario">
+                <div class="usuario">
+                    <span class="usuario__nome" id="usuario-nome">Carregando…</span>
+                    <span class="usuario__email" id="usuario-email"></span>
+                </div>
+                <span class="etiqueta" id="usuario-papel">—</span>
+                <button type="button" class="btn btn--contorno-claro" id="logout">Sair</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="layout">
+        <nav class="lateral" aria-label="Navegação do painel">
+            <ul class="lateral__lista">
+                <li><a class="lateral__link" href="index.html">Painel</a></li>
+                <li><a class="lateral__link" href="cursos.html" aria-current="page">Cursos</a></li>
+                <li><a class="lateral__link" href="horarios.html">Horários</a></li>
+                <li><a class="lateral__link" href="categorias.html">Categorias</a></li>
+                <li><a class="lateral__link" href="professores.html">Professores</a></li>
+                <li><a class="lateral__link" href="historico.html">Histórico</a></li>
+                <li data-requer-papel="administrador"><a class="lateral__link" href="administradores.html">Administradores</a></li>
+            </ul>
+        </nav>
+
+        <main class="conteudo" id="conteudo" tabindex="-1">
+            <div class="cabecalho-pagina">
+                <div>
+                    <h1>Cursos</h1>
+                    <p>Cadastre, edite e organize as oficinas oferecidas pelo Conexões Polo 1.</p>
+                </div>
+                <button type="button" class="btn btn--primario" id="novo-curso" hidden>Novo curso</button>
+            </div>
+
+            <p class="feedback" id="feedback-cursos" role="status" aria-live="polite"></p>
+            <p class="feedback feedback--erro" id="erro-cursos" role="alert"></p>
+
+            <section class="cartao" aria-labelledby="titulo-lista-cursos">
+                <h2 id="titulo-lista-cursos">Cursos cadastrados</h2>
+
+                <div class="filtros">
+                    <div class="campo">
+                        <label for="filtro-busca">Buscar por nome</label>
+                        <input type="search" id="filtro-busca" placeholder="Ex.: Alongamento Danjeon">
+                    </div>
+                    <div class="campo">
+                        <label for="filtro-categoria">Categoria</label>
+                        <select id="filtro-categoria">
+                            <option value="">Todas as categorias</option>
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label for="filtro-situacao">Situação</label>
+                        <select id="filtro-situacao">
+                            <option value="todos">Todos</option>
+                            <option value="ativos">Ativos</option>
+                            <option value="arquivados">Arquivados</option>
+                        </select>
+                    </div>
+                </div>
+
+                <p class="contagem" id="contagem-cursos" role="status" aria-live="polite">Carregando cursos…</p>
+
+                <div class="tabela-envolve" role="region" aria-label="Tabela de cursos" tabindex="0">
+                    <table class="tabela">
+                        <caption class="visualmente-oculto">Cursos cadastrados no Conexões Polo 1</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Curso</th>
+                                <th scope="col">Categoria</th>
+                                <th scope="col">Identificador</th>
+                                <th scope="col">Situação</th>
+                                <th scope="col">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-cursos">
+                            <tr>
+                                <td colspan="5" class="estado-vazio">Carregando cursos…</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="cartao" id="formulario-curso" hidden tabindex="-1" aria-labelledby="titulo-formulario-curso">
+                <h2 id="titulo-formulario-curso">Novo curso</h2>
+
+                <form class="formulario" id="form-curso" novalidate>
+                    <p class="feedback feedback--erro" id="erro-form-curso" role="alert"></p>
+
+                    <div class="campo">
+                        <label for="campo-curso-nome">Nome do curso <span class="obrigatorio">obrigatório</span></label>
+                        <input type="text" id="campo-curso-nome" name="nome" maxlength="120" required
+                            placeholder="Ex.: Alongamento Danjeon" aria-describedby="erro-curso-nome">
+                        <p class="erro-campo" id="erro-curso-nome" role="alert"></p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-curso-categoria">Categoria <span class="obrigatorio">obrigatório</span></label>
+                        <select id="campo-curso-categoria" name="categoria_id" required
+                            aria-describedby="erro-curso-categoria">
+                            <option value="">Selecione uma categoria</option>
+                        </select>
+                        <p class="erro-campo" id="erro-curso-categoria" role="alert"></p>
+                    </div>
+
+                    <div class="campo">
+                        <label for="campo-curso-descricao">Descrição</label>
+                        <textarea id="campo-curso-descricao" name="descricao" rows="4"
+                            placeholder="Texto exibido na página pública do curso"
+                            aria-describedby="ajuda-curso-descricao"></textarea>
+                        <p class="ajuda" id="ajuda-curso-descricao">Opcional. Aparece na página do curso no site público.</p>
+                    </div>
+
+                    <div class="campo campo--checkbox">
+                        <input type="checkbox" id="campo-curso-ativo" name="ativo" checked>
+                        <label for="campo-curso-ativo">Publicar o curso no site</label>
+                    </div>
+
+                    <div class="formulario__acoes">
+                        <button type="button" class="btn btn--neutro" id="cancelar-curso">Cancelar</button>
+                        <button type="submit" class="btn btn--primario" id="salvar-curso">Cadastrar curso</button>
+                    </div>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <footer class="rodape">
+        <p>Conexões Polo 1 — centro comunitário de Itapetininga/SP.</p>
+    </footer>
+
+    <script src="js/ui.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/confirmarSenha.js"></script>
+    <script src="js/pages/cursos.js"></script>
+</body>
+
+</html>
