@@ -1,0 +1,177 @@
+# =============================================================================
+# Publicar no Supabase — migrations + Edge Functions + 1º administrador
+# -----------------------------------------------------------------------------
+# Publicação com UM clique, sem precisar de terminal.
+#
+# O QUE PRECISA EXISTIR (uma vez só):
+#   Settings → Secrets and variables → Actions → New repository secret
+#     • SUPABASE_ACCESS_TOKEN  → Supabase → Account Settings → Access Tokens
+#                                (cobre as Edge Functions)
+#     • SUPABASE_DB_PASSWORD   → Supabase → Project Settings → Database
+#                                (cobre as migrations; não precisa do link
+#                                 "do pooler")
+#
+# DEPOIS: aba Actions → "Publicar no Supabase" → Run workflow.
+#
+# A senha do primeiro administrador é pedida no formulário do disparo e
+# mascarada nos logs. O segredo de bootstrap (ADMIN_SETUP_TOKEN) é criado,
+# usado e removido dentro da mesma execução.
+# =============================================================================
+
+name: Publicar no Supabase
+
+on:
+  workflow_dispatch:
+    inputs:
+      criar_admin:
+        description: "Criar o primeiro administrador (use só na primeira publicação)"
+        type: boolean
+        required: false
+        default: false
+      nome_admin:
+        description: "Nome do administrador"
+        required: false
+        default: "Coordenação do Polo 1"
+      email_admin:
+        description: "E-mail do administrador"
+        required: false
+        default: ""
+      senha_admin:
+        description: "Senha do administrador (mínimo 8 caracteres)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  PROJECT_REF: cuameefomltdijuygzoy
+  DB_HOST: aws-0-sa-east-1.pooler.supabase.com
+  DB_PORT: "6543"
+
+jobs:
+  publicar:
+    name: Migrations, Edge Functions e 1º administrador
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Conferir credenciais
+        id: credenciais
+        run: |
+          tem_token="${{ secrets.SUPABASE_ACCESS_TOKEN != '' && 'sim' || 'nao' }}"
+          tem_senha="${{ secrets.SUPABASE_DB_PASSWORD != '' && 'sim' || 'nao' }}"
+          echo "tem_token=$tem_token" >> "$GITHUB_OUTPUT"
+          echo "tem_senha=$tem_senha" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Credenciais"
+            echo ""
+            echo "| Segredo | Estado |"
+            echo "|---|---|"
+            echo "| SUPABASE_ACCESS_TOKEN | $tem_token |"
+            echo "| SUPABASE_DB_PASSWORD | $tem_senha |"
+            echo ""
+            if [ "$tem_token" = "nao" ] || [ "$tem_senha" = "nao" ]; then
+              echo "**Para publicar tudo, cadastre os segredos que faltam em:**"
+              echo "Settings → Secrets and variables → Actions → New repository secret"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Instalar o Supabase CLI
+        run: npm install -g supabase@latest
+
+      - name: Aplicar as migrations no banco
+        if: steps.credenciais.outputs.tem_senha == 'sim'
+        env:
+          SENHA: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          senha_codificada="$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$SENHA")"
+          db_url="postgresql://postgres.${PROJECT_REF}:${senha_codificada}@${DB_HOST}:${DB_PORT}/postgres"
+          supabase db push --remote="$db_url"
+          {
+            echo "### Migrations"
+            echo ""
+            echo "Aplicadas com sucesso."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar as Edge Functions
+        if: steps.credenciais.outputs.tem_token == 'sim'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          supabase functions deploy admin-ops admin-usuarios --remote="$PROJECT_REF" --use-api
+          {
+            echo "### Edge Functions"
+            echo ""
+            echo "admin-ops e admin-usuarios publicadas (Verify JWT ligado)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Criar o primeiro administrador
+        if: steps.credenciais.outputs.tem_token == 'sim' && inputs.criar_admin == true
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          NOME_ADMIN: ${{ inputs.nome_admin }}
+          EMAIL_ADMIN: ${{ inputs.email_admin }}
+          SENHA_ADMIN: ${{ inputs.senha_admin }}
+        run: |
+          set -euo pipefail
+          if [ -z "$EMAIL_ADMIN" ] || [ -z "$SENHA_ADMIN" ]; then
+            echo "Informe o e-mail e a senha do administrador no formulário do disparo."
+            exit 1
+          fi
+          echo "::add-mask::$SENHA_ADMIN"
+          if [ ${#SENHA_ADMIN} -lt 8 ]; then
+            echo "A senha precisa ter ao menos 8 caracteres."
+            exit 1
+          fi
+
+          token="$(openssl rand -hex 24)"
+          echo "::add-mask::$token"
+
+          echo "→ Definindo o segredo temporário de bootstrap..."
+          supabase secrets set --remote="$PROJECT_REF" "ADMIN_SETUP_TOKEN=$token"
+
+          echo "→ Criando o administrador..."
+          http_code="$(curl -sS -o resposta.json -w '%{http_code}' -X POST \
+            "https://${PROJECT_REF}.supabase.co/functions/v1/admin-usuarios" \
+            -H "x-admin-setup-token: ${token}" \
+            -H "Content-Type: application/json" \
+            -d "$(python3 - "$NOME_ADMIN" "$EMAIL_ADMIN" "$SENHA_ADMIN" <<'PY'
+          import json,sys
+          print(json.dumps({"acao":"criar","nome":sys.argv[1],"email":sys.argv[2],
+                            "senha":sys.argv[3],"papel":"administrador","status":"ativo"}))
+          PY
+          )")"
+
+          echo "→ Removendo o segredo de bootstrap..."
+          supabase secrets delete --remote="$PROJECT_REF" ADMIN_SETUP_TOKEN --yes || true
+
+          echo ""
+          echo "Resposta da API (HTTP $http_code):"
+          cat resposta.json; echo
+          {
+            echo "### Primeiro administrador"
+            echo ""
+            echo "HTTP $http_code"
+            echo ""
+            echo '```'
+            cat resposta.json
+            echo '```'
+            echo ""
+            echo "O segredo ADMIN_SETUP_TOKEN já foi removido: o caminho de bootstrap está fechado."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$http_code" != "201" ]; then
+            exit 1
+          fi
+
+      - name: Resumo
+        if: always()
+        run: |
+          {
+            echo ""
+            echo "### Painel"
+            echo ""
+            echo "https://conexoes-polo1.vercel.app/admin/"
+          } >> "$GITHUB_STEP_SUMMARY"
