@@ -225,6 +225,34 @@ servido localmente em navegador real.
 | 12 | Painel nativo de acessibilidade continua no cabeçalho (sem disputa de espaço) | **Aprovado** |
 | 13 | VLibras permanece à esquerda | **Aprovado** |
 | 14 | `scripts/publicar-edge-functions.sh` e `scripts/criar-primeiro-admin.sh` conferidos por leitura (exigem PAT e segredo do usuário) | **Pendente de execução no ambiente real** |
+| 15 | `supabase/APLICAR-TUDO.sql` (arquivo único) executado ponta a ponta: 4 migrations + administrador | **Aprovado** |
+| 16 | `oficinas.slug`, tabelas do painel, 5+ políticas de RLS e 8 funções criadas | **Aprovado** |
+| 17 | Nenhuma política de escrita (insert/update/delete) após o arquivo único | **Aprovado** |
+| 18 | Realtime com as 4 tabelas do catálogo | **Aprovado** |
+| 19 | Administrador criado em `auth.users` com `raw_app_meta_data.papel = administrador` | **Aprovado** |
+| 20 | Identidade de login criada (`auth.identities`, provider `email`) | **Aprovado** |
+| 21 | Senha guardada como hash bcrypt de 60 caracteres (mesmo formato do GoTrue) | **Aprovado** |
+| 22 | Reexecutar o arquivo não duplica o usuário (atualiza senha e papel) | **Aprovado** |
+| 23 | Arquivo com placeholders intactos recusa a execução com mensagem clara | **Aprovado** |
+| 24 | Compatível com o schema do GoTrue que tem `auth.identities.email` como NOT NULL | **Aprovado** |
+| 25 | `papel_atual()` / `e_editor()` / `e_administrador()` leem o papel do JWT | **Aprovado** |
+| 26 | `admin_indicadores()` responde para o administrador autenticado | **Aprovado** |
+| 27 | Site publicado em produção (`conexoes-polo1.vercel.app`) — axe-core | **Aprovado — 0 violações** |
+| 28 | `/admin/` publicado: redireciona para o login e mostra o formulário | **Aprovado** |
+| 29 | `/cursos/<slug>` publicado e funcional | **Aprovado** |
+| 30 | Arquivos internos fora do site público (`supabase/`, `docs/`, `scripts/`) | **Aprovado — 404** |
+
+> **Defeitos encontrados e corrigidos durante a criação do arquivo único**
+> (detectados pelo teste contra Postgres real, não por leitura):
+>
+> | # | Defeito | Correção |
+> |---|---------|----------|
+> | 1 | O hash da senha era gravado como texto da expressão (`extensions.crypt(...)`) em vez do valor do hash | A expressão passou a ser executada (`execute ... into`) antes de ser gravada |
+> | 2 | O `UPDATE` montava o `uuid` sem aspas (`where id = 9f76a828-...`) e quebrava a sintaxe | O id passou a ser gravado com `quote_literal(...)::uuid` |
+>
+> Os dois bugs só apareceram porque o arquivo foi executado contra um
+> Postgres real (PGlite falando o protocolo wire) com o schema do GoTrue
+> reproduzido — não por revisão de texto.
 
 > Os itens 14 dependem de credenciais que ficam com a instituição (Personal
 > Access Token e segredo de bootstrap) e não são executáveis aqui. O código das

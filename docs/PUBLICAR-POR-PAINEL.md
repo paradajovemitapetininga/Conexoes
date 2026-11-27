@@ -3,16 +3,53 @@
 Guia de uma página para quem vai **aplicar as migrations e publicar as Edge
 Functions pelo painel do Supabase** (sem linha de comando, sem token).
 
-Ordem obrigatória: **1 → 2 → 3 → 4**. A Edge Function `admin-usuarios` depende
-das migrations aplicadas; o primeiro administrador depende da função publicada.
-
 > **Já está no ar o restante:** o site público e o painel `/admin/` já foram
 > publicados no repositório (`paradajovemitapetininga/Conexoes`) e a Vercel já
 > faz o deploy automático. O que falta é só esta parte do servidor.
 
 ---
 
+## CAMINHO MAIS SIMPLES — um arquivo, uma execução
+
+**Arquivo:** `supabase/APLICAR-TUDO.sql`
+
+Esse arquivo faz **tudo** do banco numa tacada só: aplica as 4 migrations
+(tabelas do painel, coluna `slug`, RLS, Realtime e a função `admin_executar`)
+e cria o **primeiro administrador**, já com o papel `administrador` gravado no
+`app_metadata` — que é exatamente de onde o Supabase Auth lê o papel.
+
+1. Abra o arquivo `supabase/APLICAR-TUDO.sql` e edite **três linhas** lá no
+   final (bloco `CONFIGURAÇÃO`):
+
+   ```sql
+   v_email constant text := 'coordenacao@instituicao.gov.br';  -- ← seu e-mail
+   v_senha constant text := 'uma-senha-forte-aqui';             -- ← sua senha
+   v_nome  constant text := 'Coordenação do Polo 1';            -- ← nome exibido
+   ```
+
+2. Supabase → **SQL Editor → New query** → cole o arquivo inteiro → **Run**.
+
+3. Pronto. O painel já aceita login em <https://conexoes-polo1.vercel.app/admin/>.
+
+> O arquivo pode ser executado quantas vezes quiser: as migrations são
+> idempotentes e a criação do administrador atualiza a conta em vez de
+> duplicá-la. A senha é guardada como hash bcrypt — nunca em texto puro.
+
+**Se preferir não editar o arquivo**, me mande a senha do banco
+(Supabase → Project Settings → Database → Database password) que eu aplico
+tudo por aqui e confiro o resultado.
+
+**Depois disso** (para gerenciar os demais administradores pela tela do
+painel), publique a Edge Function `admin-usuarios` — passo 2 abaixo.
+
+---
+
+## CAMINHO DETALHADO — passo a passo no painel
+
 ## Passo 1 — Aplicar as migrations
+
+> Se você vai usar o **caminho mais simples** (arquivo único), pule este passo:
+> o `APLICAR-TUDO.sql` já aplica as migrations e cria o administrador.
 
 **Supabase → SQL Editor → New query**
 
@@ -91,6 +128,11 @@ Cole o conteúdo de `supabase/functions/admin-usuarios/index.ts` e clique em
 ---
 
 ## Passo 4 — Definir o segredo de bootstrap e criar o 1º administrador
+
+> Se você usou o **caminho mais simples**, o administrador já foi criado e este
+> passo é dispensável — basta publicar a `admin-usuarios` (passo 3) para
+> gerenciar os demais. O segredo de bootstrap **não é necessário**: o caminho
+> de bootstrap se fecha sozinho quando já existe um administrador ativo.
 
 ### 4.1 Definir o segredo
 
