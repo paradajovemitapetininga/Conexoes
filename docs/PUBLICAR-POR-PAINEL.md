@@ -6,6 +6,10 @@ Functions pelo painel do Supabase** (sem linha de comando, sem token).
 Ordem obrigatória: **1 → 2 → 3 → 4**. A Edge Function `admin-usuarios` depende
 das migrations aplicadas; o primeiro administrador depende da função publicada.
 
+> **Já está no ar o restante:** o site público e o painel `/admin/` já foram
+> publicados no repositório (`paradajovemitapetininga/Conexoes`) e a Vercel já
+> faz o deploy automático. O que falta é só esta parte do servidor.
+
 ---
 
 ## Passo 1 — Aplicar as migrations
@@ -181,3 +185,36 @@ correto para os demais usos do Auth.
 | `bootstrap_encerrado` | já existe administrador ativo | apague o segredo `ADMIN_SETUP_TOKEN` |
 | `new row violates row-level security policy` ao tentar escrever pela API | **comportamento esperado** — a escrita direta é bloqueada de propósito | use o painel |
 | O site não mostra os cursos do banco | migrations ainda não aplicadas | refaça o passo 1 |
+
+---
+
+## Alternativa: publicar com UM clique pelo GitHub Actions
+
+O repositório traz o arquivo `.github/workflows/publicar-supabase.yml`, que faz
+os passos 1 a 4 sozinho (migrations, Edge Functions, primeiro administrador e
+a remoção do segredo de bootstrap).
+
+**Ele precisa ser colocado no repositório uma vez** — a integração automática
+usada para publicar o site não tem permissão para criar arquivos de workflow
+do GitHub (é uma proteção do próprio GitHub). Para adicionar:
+
+1. No GitHub, abra o repositório `paradajovemitapetininga/Conexoes`.
+2. Clique em **Add file → Create new file**.
+3. No campo do nome, digite exatamente: `.github/workflows/publicar-supabase.yml`
+4. Cole o conteúdo do arquivo `supabase/workflows/publicar-supabase.yml` (que
+   também está no ZIP da entrega) e clique em **Commit changes**.
+
+Depois, uma vez só:
+
+4. **Settings → Secrets and variables → Actions → New repository secret**:
+   - `SUPABASE_ACCESS_TOKEN` — Supabase → Account Settings → Access Tokens →
+     Generate new token (começa com `sbp_`).
+   - `SUPABASE_DB_PASSWORD` — Supabase → Project Settings → Database →
+     Database password.
+5. Na aba **Actions**, escolha **Publicar no Supabase** → **Run workflow**.
+   Marque **criar_admin** e informe nome, e-mail e senha do administrador
+   (a senha é mascarada nos logs).
+6. Ao terminar, leia o resumo que aparece na própria execução do workflow.
+
+A publicação pelo painel (passos 1 a 4 acima) e pelo workflow podem ser usadas
+em qualquer ordem — o resultado final é o mesmo.

@@ -6,14 +6,21 @@ administrativo** e **acessibilidade digital** alinhados à WCAG 2.2 (nível AA).
 Site público: <https://conexoes-polo1.vercel.app/>
 Painel: <https://conexoes-polo1.vercel.app/admin/>
 
+> **Estado atual:** o site e o painel já estão publicados no repositório
+> `paradajovemitapetininga/Conexoes` e no ar na Vercel (auditoria axe-core no
+> site publicado: **0 violações**). Falta apenas a parte do servidor:
+> aplicar as migrations e publicar as Edge Functions — ver
+> **`docs/PUBLICAR-POR-PAINEL.md`** (painel) ou **`docs/INSTALACAO.md`**
+> (linha de comando).
+
 ---
 
 ## O que tem aqui
 
 | Parte | Onde | Observação |
 |-------|------|------------|
-| Site público | `index.html`, `curso.html`, `404.html`, `declaracao-de-acessibilidade.html` | HTML5 + CSS3 + JavaScript puro, sem framework |
-| Painel administrativo | `admin/` | Login Supabase, permissões por papel, confirmação de senha, histórico |
+| Site público | `index.html`, `curso.html`, `404.html`, `declaracao-de-acessibilidade.html` | HTML5 + CSS3 + JavaScript puro, sem framework — **publicado** |
+| Painel administrativo | `admin/` | Login Supabase, permissões por papel, confirmação de senha, histórico — **publicado** |
 | Banco de dados | `supabase/migrations/` | 4 migrations SQL (aplicar na ordem) |
 | Servidor | `supabase/functions/` | 2 Edge Functions (Deno) — toda escrita passa por elas |
 | Documentação | `docs/` | Instalação, uso, testes, acessibilidade, UserWay, VLibras, LGPD |
