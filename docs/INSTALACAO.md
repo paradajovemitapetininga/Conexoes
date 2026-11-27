@@ -77,6 +77,17 @@ supabase link --project-ref cuameefomltdijuygzoy
 supabase db push --remote
 ```
 
+### Caminho D — GitHub Actions (um clique)
+
+O repositório traz o workflow `supabase/workflows/publicar-supabase.yml`, que
+aplica as migrations, publica as duas Edge Functions e cria o primeiro
+administrador numa execução só. Para usar, copie esse arquivo para
+`.github/workflows/publicar-supabase.yml` no GitHub, cadastre os segredos
+`SUPABASE_ACCESS_TOKEN` e `SUPABASE_DB_PASSWORD` em *Settings → Secrets and
+variables → Actions* e dispare **Publicar no Supabase** pela aba *Actions*.
+
+Passo a passo: `docs/PUBLICAR-POR-PAINEL.md`.
+
 ### Arquivos individuais
 
 Todos são idempotentes: podem ser executados novamente sem quebrar nada.
