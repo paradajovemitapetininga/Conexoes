@@ -1,0 +1,341 @@
+# Instalação e configuração — Painel Administrativo e Acessibilidade
+
+Guia passo a passo para colocar o **painel administrativo** e a **camada de
+acessibilidade** do Conexões – Polo 1 no ar.
+
+> **Antes de começar:** nenhuma alteração foi feita no banco de produção nem
+> em qualquer conta externa. As migrations abaixo precisam ser aplicadas por
+> alguém com acesso ao painel do Supabase, e a contratação do UserWay é uma
+> decisão da instituição (veja `docs/USERWAY.md`).
+
+---
+
+## 1. O que precisa ser feito
+
+| # | Passo | Onde | Tempo estimado |
+|---|-------|------|----------------|
+| 1 | Aplicar 4 migrations SQL | Supabase → SQL Editor **ou** script | 5 min |
+| 2 | Publicar 2 Edge Functions | Supabase → Edge Functions **ou** script | 10 min |
+| 3 | Criar o primeiro administrador | Terminal (script ou comando curl) | 5 min |
+| 4 | Remover o segredo de bootstrap | Supabase → Edge Secrets | 2 min |
+| 5 | Publicar o site na Vercel | Vercel | 10 min |
+| 6 | Ativar o UserWay (opcional) | userway.org | 15 min |
+
+### Atalho: o que já está pronto para executar
+
+Na pasta `scripts/` há quatro executáveis que automatizam os passos 1, 2, 3 e 6:
+
+| Script | O que faz | Precisa de |
+|--------|-----------|------------|
+| `scripts/aplicar-migrations.mjs` | Aplica as 4 migrations direto no Postgres e registra cada versão | senha do banco |
+| `scripts/publicar-edge-functions.sh` | Publica `admin-ops` e `admin-usuarios` (verify_jwt ligado) | PAT do Supabase |
+| `scripts/criar-primeiro-admin.sh` | Cria o primeiro administrador pelo caminho de bootstrap | segredo `ADMIN_SETUP_TOKEN` |
+| `scripts/ativar-userway.mjs` | Grava o código da conta UserWay no `site-config.js` | Account ID do UserWay |
+
+Detalhe de cada um nas seções correspondentes abaixo.
+
+---
+
+## 2. Passo 1 — Migrations no Supabase
+
+Há **três caminhos** para aplicar as migrations. Escolha um — o resultado é o mesmo.
+
+### Caminho A — SQL Editor (sem credencial nenhuma)
+
+1. Abra **Supabase → SQL Editor → New query**.
+2. Cole o arquivo **`supabase/APLICAR-MIGRATIONS.sql`** (é a concatenação das
+   quatro migrations, na ordem, já com os comentários de cada uma).
+3. Clique em **Run**.
+
+É o caminho mais simples: um arquivo, um clique. Se o SQL Editor reclamar de
+tempo limite, rode as quatro migrations separadas (tabela abaixo), uma por vez.
+
+### Caminho B — Script (só a senha do banco)
+
+```bash
+cd entrega
+npm install pg          # dependência local, só para falar com o Postgres
+export SUPABASE_DB_PASSWORD='sua-senha-do-banco'
+node scripts/aplicar-migrations.mjs
+```
+
+O script conecta no pooler do Supabase, aplica cada migration dentro de uma
+transação (se uma falhar, nada fica pela metade), registra as versões aplicadas
+em `supabase_migrations.schema_migrations` — assim o `supabase db push` do CLI
+não tenta reaplicar depois — e imprime a conferência final (tabelas, políticas,
+funções, Realtime).
+
+> A senha fica só na memória do processo: ela é lida da variável de ambiente e
+> nunca é gravada em arquivo.
+
+### Caminho C — CLI do Supabase
+
+```bash
+export SUPABASE_ACCESS_TOKEN='sbp_...'        # Account Settings → Access Tokens
+export SUPABASE_DB_PASSWORD='sua-senha-do-banco'
+supabase link --project-ref cuameefomltdijuygzoy
+supabase db push --remote
+```
+
+### Arquivos individuais
+
+Todos são idempotentes: podem ser executados novamente sem quebrar nada.
+
+| Ordem | Arquivo | O que faz |
+|-------|---------|-----------|
+| 1 | `supabase/migrations/20260101000000_admin_papeis_auditoria.sql` | Tabela de histórico (`admin_auditoria`), tabela de tokens de reconfirmação (`admin_confirmacoes`) e funções de papel. |
+| 2 | `supabase/migrations/20260101000100_colunas_e_slug.sql` | Coluna `slug` em `oficinas` (link estável do curso), colunas `ativo` em `categorias` e `professores`, índices. |
+| 3 | `supabase/migrations/20260101000200_rls_publica_e_admin.sql` | RLS do catálogo (leitura pública, **sem escrita**) e habilitação do Realtime. |
+| 4 | `supabase/migrations/20260101000300_admin_operacoes.sql` | Função `admin_executar()`: a única porta de escrita, com verificação de papel e de token de reconfirmação. |
+
+**Conferência (opcional, mas recomendada).** Depois de rodar as quatro, execute:
+
+```sql
+-- Deve listar as 4 tabelas do catálogo
+select tablename from pg_publication_tables
+ where pubname = 'supabase_realtime' order by tablename;
+
+-- Deve listar as políticas criadas
+select tablename, policyname, cmd, roles from pg_policies
+ where schemaname = 'public' order by tablename, policyname;
+
+-- A tabela de cursos deve ter a coluna slug
+select column_name, data_type from information_schema.columns
+ where table_schema = 'public' and table_name = 'oficinas' and column_name = 'slug';
+```
+
+### O que as migrations NÃO fazem (e é proposital)
+
+- **Não apagam nem sobrescrevem dados.** `oficinas`, `horarios`, `categorias` e
+  `professores` continuam intactas.
+- **Não dão permissão de escrita a ninguém.** As políticas de RLS liberam
+  apenas `SELECT` para visitantes. Qualquer chamada direta de escrita à API
+  do Supabase — mesmo com uma conta logada — é recusada pelo banco.
+- **Não criam usuários do Auth.** O primeiro administrador é criado no passo 3.
+
+---
+
+## 3. Passo 2 — Edge Functions
+
+As Edge Functions são o "lado servidor" do painel. Elas rodam dentro do
+Supabase, onde a *service role key* já existe como variável de ambiente
+(sem expô-la ao navegador).
+
+### 3.0 Publicação pela linha de comando (recomendado)
+
+```bash
+export SUPABASE_ACCESS_TOKEN='sbp_...'   # Account Settings → Access Tokens
+export SUPABASE_DB_PASSWORD='senha-do-banco'
+bash scripts/publicar-edge-functions.sh
+```
+
+O script faz o `link` com o projeto e publica as duas funções com **Verify JWT
+ligado** (definido em `supabase/config.toml`), sem precisar de Docker. Se você
+também quiser o segredo de bootstrap já configurado:
+
+```bash
+export ADMIN_SETUP_TOKEN=$(openssl rand -hex 24)
+bash scripts/publicar-edge-functions.sh
+```
+
+### 3.1 Publicação pelo painel do Supabase
+
+> **Guia rápido de uma página, com os campos exatos e os comandos de
+> conferência:** `docs/PUBLICAR-POR-PAINEL.md`.
+
+1. Supabase → **Edge Functions** → **Deploy a new function**
+2. Nome: `admin-ops`
+3. Cole o conteúdo de `supabase/functions/admin-ops/index.ts`
+4. Mantenha **Verify JWT** ligado
+5. Deploy
+
+O que ela faz, em ordem, a cada alteração:
+
+1. valida o token do administrador (quem chamou);
+2. confere o papel (`administrador` ou `editor`);
+3. **confere a senha no servidor** chamando o serviço de autenticação do
+   Supabase e comparando o id do usuário retornado com o do administrador
+   logado — a senha nunca é gravada em log, banco ou navegador;
+4. emite um token de uso único, válido por 5 minutos;
+5. chama `admin_executar()`, que aplica a alteração e grava o histórico.
+
+### 3.2 `admin-usuarios` — gestão de administradores
+
+1. Nome: `admin-usuarios`
+2. Cole o conteúdo de `supabase/functions/admin-usuarios/index.ts`
+3. **Verify JWT** ligado
+4. Deploy
+
+### 3.3 Variáveis de ambiente (opcionais)
+
+Em **Supabase → Edge Functions → (cada função) → Settings → Secrets**:
+
+| Variável | Para que serve | Padrão |
+|----------|----------------|--------|
+| `ALLOWED_ORIGIN` | Restringe o CORS a um domínio (ex.: `https://conexoes-polo1.vercel.app`) | `*` |
+| `ADMIN_SETUP_TOKEN` | Segredo do cadastro inicial (apenas `admin-usuarios`) | ausente |
+
+> `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` já existem
+> nativamente em toda Edge Function do Supabase. **A service role key nunca
+> deve ser enviada para o navegador nem para a Vercel.**
+
+---
+
+## 4. Passo 3 — Criar o primeiro administrador
+
+O cadastro de administradores **não é público**. Para criar o primeiro
+administrador (quando ainda não existe nenhum), use o segredo de bootstrap.
+
+1. Gere um segredo forte:
+   ```bash
+   openssl rand -hex 24
+   ```
+2. Em **Supabase → Edge Functions → admin-usuarios → Secrets**, adicione:
+   - nome: `ADMIN_SETUP_TOKEN`
+   - valor: o segredo gerado
+3. Crie o administrador:
+   ```bash
+   curl -X POST 'https://cuameefomltdijuygzoy.supabase.co/functions/v1/admin-usuarios' \
+     -H 'x-admin-setup-token: COLE_AQUI_O_SEGREDO' \
+     -H 'Content-Type: application/json' \
+     -d '{
+           "acao": "criar",
+           "nome": "Coordenação do Polo 1",
+           "email": "coordenacao@exemplo.gov.br",
+           "senha": "uma-senha-forte-aqui",
+           "papel": "administrador",
+           "status": "ativo"
+         }'
+   ```
+   A resposta traz `{"ok": true, "dados": {...}}`.
+
+   Ou, pelo script (mesma chamada, com mensagens de erro mais claras):
+   ```bash
+   export ADMIN_SETUP_TOKEN='o-segredo-configurado-na-edge-function'
+   export NOME_ADMIN='Coordenação do Polo 1'
+   export EMAIL_ADMIN='coordenacao@instituicao.gov.br'
+   export SENHA_ADMIN='uma-senha-forte-aqui'
+   bash scripts/criar-primeiro-admin.sh
+   ```
+4. **Passo 4 — remova o segredo.** Em *Edge Secrets*, apague
+   `ADMIN_SETUP_TOKEN`. Sem ele, o caminho de bootstrap é fechado: a partir
+   daí, só um administrador autenticado cria outros.
+
+### Papéis
+
+| Papel | Pode |
+|-------|------|
+| `administrador` | Tudo: conteúdo do catálogo **e** cadastro de administradores. |
+| `editor` | Gerenciar cursos, horários, categorias e professores. **Não** exclui registros e **não** vê a tela de administradores. |
+| `leitor` | Apenas consultar. |
+
+O papel fica em `app_metadata` do usuário, que só o servidor altera — o
+usuário não consegue se promover a administrador pelo navegador.
+
+---
+
+## 5. Passo 5 — Publicar na Vercel
+
+1. Conecte o repositório GitHub em **vercel.com → Add New → Project**.
+2. **Framework Preset:** Other · **Build Command:** (vazio) · **Output Directory:** `.`
+   O projeto é HTML/CSS/JS puro: não há build.
+3. O `vercel.json` já está pronto:
+   ```json
+   { "rewrites": [
+       { "source": "/cursos/:slug", "destination": "/curso.html?c=:slug" },
+       { "source": "/admin", "destination": "/admin/index.html" },
+       { "source": "/admin/", "destination": "/admin/index.html" },
+       { "source": "/admin/login", "destination": "/admin/login.html" }
+   ]}
+   ```
+4. **Variáveis de ambiente na Vercel:** nenhuma é obrigatória.
+   - A URL e a *publishable key* do Supabase são públicas e ficam em
+     `assets/js/site-config.js` (site) e `admin/js/config.js` (painel).
+   - Se quiser, defina `ALLOWED_ORIGIN` também como Secret da Edge Function
+     (passo 3.3) para restringir o CORS ao domínio de produção.
+5. Publique. Endereços finais esperados:
+   - site: `https://conexoes-polo1.vercel.app/`
+   - painel: `https://conexoes-polo1.vercel.app/admin/`
+
+### Cadastrar o domínio no Supabase
+
+Em **Supabase → Authentication → URL Configuration**, acrescente o domínio da
+Vercel em *Redirect URLs* (ex.: `https://conexoes-polo1.vercel.app/admin/**`).
+Isso evita que o Supabase recuse o login por origem não autorizada.
+
+---
+
+## 6. Passo 6 — Ativar o UserWay (opcional)
+
+O widget **já está integrado**, mas não carrega enquanto não houver um
+código de conta válido — nada de placeholder entra em produção.
+
+1. Obtenha o código: <https://userway.org/code/> (use o e-mail da conta
+   institucional que gerencia o domínio).
+2. Grave o código no projeto:
+   ```bash
+   node scripts/ativar-userway.mjs SEU_ACCOUNT_ID
+   ```
+   (ou, à mão, em `assets/js/site-config.js` → `userway.clientId`).
+3. Cadastre o domínio `conexoes-polo1.vercel.app` no painel do UserWay
+   (<https://manage.userway.org>).
+4. Publique novamente na Vercel (o `site-config.js` mudou).
+
+Detalhes, preços e o que muda em cada plano: **`docs/USERWAY.md`**.
+
+> **Verificado em teste real:** com um `clientId` preenchido, o navegador
+> pede `https://cdn.userway.org/widget.js` ao CDN oficial, o widget aparece
+> no canto inferior direito e o painel nativo de acessibilidade continua no
+> cabeçalho — sem sobreposição entre os dois, e sem sobreposição com o botão
+> do WhatsApp.
+
+---
+
+## 7. Rodar localmente
+
+```bash
+# site público
+cd entrega
+python3 -m http.server 8080
+# → http://localhost:8080/
+
+# painel administrativo
+# → http://localhost:8080/admin/
+```
+
+O painel exige login real: use uma conta cadastrada no Supabase Auth com
+papel definido em `app_metadata.papel`.
+
+Para o banco local, use as migrations em ordem num Postgres 13+ (as mesmas
+scripts rodam no Supabase).
+
+---
+
+## 8. Como o site público fica em dia com o painel
+
+1. O site lê `horarios` (com `oficinas`, `categorias` e `professores`) usando a
+   *publishable key* — a mesma base que o painel escreve.
+2. As migrations habilitam o **Realtime** nas quatro tabelas: quando o painel
+   salva uma alteração, a página aberta no navegador se atualiza sozinha,
+   sem republicar o site.
+3. Arquivos `ativo = false` somem do site (ficam arquivados, visíveis só no
+   painel). Reativar é um clique.
+4. O endereço do curso (`/cursos/<slug>`) é gravado em `oficinas.slug` no
+   momento da criação e **não muda** quando o curso é renomeado — os links
+   publicados continuam válidos.
+
+---
+
+## 9. Checklist de verificação após a instalação
+
+- [ ] `/admin/` abre a tela de login e recusa acesso sem sessão
+- [ ] O login com e-mail e senha entra no painel
+- [ ] Criar um curso exige a senha do administrador
+- [ ] A senha errada é recusada e nada é alterado
+- [ ] O curso criado aparece no site público (recarregue ou aguarde o Realtime)
+- [ ] Arquivar um curso o remove do site
+- [ ] A alteração aparece em *Histórico* com autor, data e valores antes/depois
+- [ ] Um usuário sem papel não consegue escrever pela API
+- [ ] `/cursos/teatro` continua abrindo a página do curso
+- [ ] O VLibras aparece no canto esquerdo e traduz o texto selecionado
+- [ ] O painel de acessibilidade abre, salva a preferência e ela continua na próxima página

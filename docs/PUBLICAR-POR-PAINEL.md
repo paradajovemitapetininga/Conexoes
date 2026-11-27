@@ -1,0 +1,183 @@
+# Publicação no painel do Supabase — guia rápido
+
+Guia de uma página para quem vai **aplicar as migrations e publicar as Edge
+Functions pelo painel do Supabase** (sem linha de comando, sem token).
+
+Ordem obrigatória: **1 → 2 → 3 → 4**. A Edge Function `admin-usuarios` depende
+das migrations aplicadas; o primeiro administrador depende da função publicada.
+
+---
+
+## Passo 1 — Aplicar as migrations
+
+**Supabase → SQL Editor → New query**
+
+1. Abra o arquivo `supabase/APLICAR-MIGRATIONS.sql` (dentro de
+   `entrega-conexoes-polo1.zip`) e copie **todo** o conteúdo.
+2. Cole na query e clique em **Run**.
+3. Se aparecer aviso de tempo limite, rode as quatro migrations separadas,
+   uma por vez, na ordem:
+
+   | Ordem | Arquivo |
+   |-------|---------|
+   | 1 | `supabase/migrations/20260101000000_admin_papeis_auditoria.sql` |
+   | 2 | `supabase/migrations/20260101000100_colunas_e_slug.sql` |
+   | 3 | `supabase/migrations/20260101000200_rls_publica_e_admin.sql` |
+   | 4 | `supabase/migrations/20260101000300_admin_operacoes.sql` |
+
+**Como conferir** (SQL Editor → New query):
+
+```sql
+-- deve vir 4 linhas
+select version from supabase_migrations.schema_migrations order by version;
+
+-- deve vir 5 linhas (4 de leitura + 1 de auditoria)
+select tablename, policyname, cmd from pg_policies
+ where schemaname = 'public' order by tablename, policyname;
+
+-- deve vir 8 funções
+select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public'
+   and proname in ('admin_executar','admin_auditar','admin_indicadores',
+                   'e_administrador','e_editor','papel_atual','slugify','slug_unico')
+ order by proname;
+
+-- deve vir 4 tabelas
+select tablename from pg_publication_tables
+ where pubname = 'supabase_realtime' order by tablename;
+```
+
+> O arquivo é idempotente: se rodar duas vezes, não acontece nada de ruim.
+
+---
+
+## Passo 2 — Publicar a Edge Function `admin-ops`
+
+**Supabase → Edge Functions → Create a new function**
+
+| Campo | Valor |
+|-------|-------|
+| Nome | `admin-ops` |
+| Tipo | Function (não "background worker") |
+| Entry point | `index.ts` |
+| **Verify JWT** | **LIGADO** (padrão da plataforma — não desligue) |
+
+Cole o conteúdo de `supabase/functions/admin-ops/index.ts` no editor e
+clique em **Deploy**.
+
+---
+
+## Passo 3 — Publicar a Edge Function `admin-usuarios`
+
+Repita o passo 2 com:
+
+| Campo | Valor |
+|-------|-------|
+| Nome | `admin-usuarios` |
+| Entry point | `index.ts` |
+| **Verify JWT** | **LIGADO** |
+
+Cole o conteúdo de `supabase/functions/admin-usuarios/index.ts` e clique em
+**Deploy**.
+
+> O editor do painel já aceita o import `npm:@supabase/supabase-js@2.118.0`
+> usado nos dois arquivos — não é preciso instalar nada nem criar
+> `import_map.json`.
+
+---
+
+## Passo 4 — Definir o segredo de bootstrap e criar o 1º administrador
+
+### 4.1 Definir o segredo
+
+1. Gere um segredo:
+   ```bash
+   openssl rand -hex 24
+   ```
+2. **Supabase → Edge Functions → admin-usuarios → (aba) Secrets → Add new secret**
+   - nome: `ADMIN_SETUP_TOKEN`
+   - valor: o segredo gerado
+3. **Deploy** (o segredo só vale depois do novo deploy da função).
+
+### 4.2 Criar o administrador
+
+```bash
+curl -X POST 'https://cuameefomltdijuygzoy.supabase.co/functions/v1/admin-usuarios' \
+  -H 'x-admin-setup-token: COLE_AQUI_O_SEGREDO' \
+  -H 'Content-Type: application/json' \
+  -d '{
+        "acao": "criar",
+        "nome": "Coordenação do Polo 1",
+        "email": "SEU_EMAIL@INSTITUICAO.gov.br",
+        "senha": "uma-senha-forte-aqui",
+        "papel": "administrador",
+        "status": "ativo"
+      }'
+```
+
+Resposta esperada: `{"ok": true, "dados": {...}}` com HTTP **201**.
+
+Se responder HTTP 400 com `confirmacao_ausente`, é porque o e-mail já existe
+— nesse caso entre no painel com a conta atual e crie o usuário pela tela
+**Administradores**.
+
+### 4.3 Fechar o caminho de bootstrap (importante)
+
+**Supabase → Edge Functions → admin-usuarios → Secrets → apague
+`ADMIN_SETUP_TOKEN`** → Deploy.
+
+Depois disso, o caminho de bootstrap está fechado: só um administrador
+autenticado cria outros usuários.
+
+---
+
+## Passo 5 — Conferir que está tudo no ar
+
+```bash
+# 1) a função exige autenticação (401 é o resultado correto sem token)
+curl -i -X POST 'https://cuameefomltdijuygzoy.supabase.co/functions/v1/admin-ops' \
+  -H 'Content-Type: application/json' -d '{"acao":"listar"}'
+
+# 2) a escrita direta pela API é bloqueada pelo banco (403 é o resultado correto)
+curl -i -X POST 'https://cuameefomltdijuygzoy.supabase.co/rest/v1/oficinas' \
+  -H 'apikey: sb_publishable_7lLG9eRfGVc3PKp19b1Ogg_eFnEiORu' \
+  -H 'Content-Type: application/json' -d '{"nome":"teste"}'
+```
+
+Depois, abra <https://conexoes-polo1.vercel.app/admin/>, entre com o e-mail e a
+senha do administrador criado e confirme:
+
+- [ ] o painel abre e mostra o painel principal;
+- [ ] criar um curso pede a confirmação de senha;
+- [ ] senha errada → nada é alterado;
+- [ ] o curso criado aparece no site público;
+- [ ] a alteração aparece em **Histórico**;
+- [ ] um usuário sem papel não consegue escrever pela API.
+
+---
+
+## Configuração recomendada do Supabase Auth
+
+**Supabase → Authentication → URL Configuration**
+
+| Campo | Valor |
+|-------|-------|
+| Site URL | `https://conexoes-polo1.vercel.app` |
+| Redirect URLs | `https://conexoes-polo1.vercel.app/admin/**` |
+
+Isso evita recusa de login por origem não autorizada. O login do painel usa
+e-mail e senha (sem link de e-mail), mas a configuração deixa o projeto
+correto para os demais usos do Auth.
+
+---
+
+## Se algo der errado
+
+| Sintoma | Causa provável | O que fazer |
+|---------|---------------|-------------|
+| `404` ao chamar a função | função não foi publicada, ou o nome está diferente | confira o nome exato em Edge Functions |
+| `401` mesmo com token | Verify JWT desligado, ou o segredo não foi aplicado (falta o Deploy) | ligue o Verify JWT e redeploy |
+| `confirmacao_ausente` ao criar admin | e-mail já cadastrado | entre no painel e crie pela tela Administradores |
+| `bootstrap_encerrado` | já existe administrador ativo | apague o segredo `ADMIN_SETUP_TOKEN` |
+| `new row violates row-level security policy` ao tentar escrever pela API | **comportamento esperado** — a escrita direta é bloqueada de propósito | use o painel |
+| O site não mostra os cursos do banco | migrations ainda não aplicadas | refaça o passo 1 |

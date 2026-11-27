@@ -1,0 +1,21 @@
+# Configuração local do Supabase para o projeto Conexões Polo 1.
+#
+# Usada pelo Supabase CLI (`supabase db push`, `supabase functions deploy`).
+# Permite que as Edge Functions sejam publicadas com as mesmas configurações
+# em qualquer máquina, sem depender do que foi feito no dashboard.
+
+project_id = "cuameefomltdijuygzoy"
+
+[functions.admin-ops]
+# A função valida o JWT do próprio administrador (auth.getUser) e exige o
+# token de reautenticação. A verificação de JWT da plataforma deve ficar LIGADA.
+verify_jwt = true
+
+[functions.admin-usuarios]
+# Mesma regra da admin-ops: sem sessão válida, a função recusa a chamada.
+verify_jwt = true
+
+[db]
+# As migrations são aplicadas sempre na ordem dos arquivos em
+# supabase/migrations/. Todos os scripts são idempotentes.
+major_version = 15
