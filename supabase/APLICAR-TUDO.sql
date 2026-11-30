@@ -1250,26 +1250,35 @@ comment on function public.admin_executar(text, text, jsonb) is
 -- #############################################################################
 
 -- =============================================================================
--- Criar o PRIMEIRO administrador do Conexões Polo 1 (diretamente no banco)
+-- Criar (ou reparar) o PRIMEIRO administrador do Conexões Polo 1
 -- -----------------------------------------------------------------------------
 -- COMO USAR
 --   1. Edite as três constantes do bloco "CONFIGURAÇÃO" (lá em baixo).
---   2. Supabase → SQL Editor → New query → cole este arquivo → Run.
+--   2. Execute o arquivo inteiro no SQL Editor do Supabase (pode rodar de novo:
+--      se o usuário já existir, a conta é REPARADA, sem duplicar).
 --
--- O arquivo pode ser executado mais de uma vez: se o e-mail já existir, a
--- senha e o papel são atualizados em vez de duplicar a conta.
+-- O QUE ESTE ARQUIVO FAZ
+--   Cria a conta do administrador nas tabelas do Supabase Auth com o papel
+--   "administrador" gravado em raw_app_meta_data — que é exatamente de onde o
+--   GoTrue lê o papel (auth.jwt() -> 'app_metadata' ->> 'papel').
 --
--- POR QUE ESTE ARQUIVO EXISTE
+-- POR QUE EXISTE
 --   O cadastro de administradores não é público. O caminho normal é a Edge
---   Function `admin-usuarios` com o segredo de bootstrap (ADMIN_SETUP_TOKEN).
---   Este arquivo é o caminho de primeira publicação: cria a conta diretamente
---   nas tabelas do Supabase Auth, já com o papel "administrador" gravado em
---   app_metadata — que é exatamente onde o GoTrue lê esse papel.
+--   Function `admin-usuarios` com o segredo de bootstrap. Este arquivo é o
+--   caminho de primeira publicação: não depende de segredo nem de Edge
+--   Function.
 --
--- SEGURANÇA
---   A senha nunca é gravada em log, cookie, localStorage ou histórico.
---   Aqui ela é transformada em hash bcrypt (pgcrypto) e só o hash é salvo —
---   o mesmo formato de qualquer conta do Supabase Auth.
+-- REGRAS DO GOTRUE (aprendidas na prática — se algum destes campos estiver
+-- errado, o login responde HTTP 500 "Database error querying schema"):
+--   • confirmation_token, recovery_token, email_change_token_new, email_change,
+--     phone_change_token, phone_change e reauthentication_token precisam ser
+--     STRING VAZIA ('') — nunca NULL.
+--   • aud e role precisam estar preenchidos ('authenticated').
+--   • instance_id precisa ser o uuid zerado.
+--   • A senha é guardada como hash bcrypt com custo 10 (igual ao do GoTrue).
+--   • A identidade (auth.identities) usa provider_id = id do usuário.
+--   • Nenhuma coluna "generated" pode receber valor no INSERT: o banco as
+--     calcula (no projeto atual, auth.identities.email vem de identity_data).
 -- =============================================================================
 
 
@@ -1292,16 +1301,15 @@ declare
     v_nome  constant text := 'Coordenação do Polo 1';
     -- ========================================================================
 
-    v_usuario     uuid;
-    v_existe      boolean := false;
-    v_hash        text;
-    v_esquema     text;
-    v_colunas     text[];
-    v_faltando    text[];
-    v_valores     text;
-    v_sql         text;
-    v_dados       jsonb;
-    v_dados_ident jsonb;
+    v_usuario      uuid;
+    v_existe       boolean := false;
+    v_hash         text;
+    v_esquema      text;
+    v_dados        jsonb;
+    v_colunas      text[];
+    v_faltando     text[];
+    v_valores      text;
+    v_sql          text;
     v_ja_tem_ident boolean;
 begin
     -- ------------------------------------------------------------------
@@ -1333,9 +1341,9 @@ begin
         raise exception 'A extensão pgcrypto não está disponível neste projeto.';
     end if;
 
-    -- A função crypt precisa ser avaliada: o texto é montado como expressão
-    -- e executado, para que o banco devolva o hash (e não o código).
-    v_hash := format('%I.crypt(%L, %I.gen_salt(%L))', v_esquema, v_senha, v_esquema, 'bf');
+    -- A expressão é montada como texto e executada: o banco precisa devolver
+    -- o hash, não o código. Custo 10 = mesmo do GoTrue.
+    v_hash := format('%I.crypt(%L, %I.gen_salt(%L, 10))', v_esquema, v_senha, v_esquema, 'bf');
     execute 'select ' || v_hash into v_hash;
 
     -- ------------------------------------------------------------------
@@ -1353,49 +1361,76 @@ begin
     end if;
 
     -- ------------------------------------------------------------------
-    -- 3. Grava a conta em auth.users
-    --    (as colunas são montadas dinamicamente: só entram as que existem
-    --     na tabela desta versão do GoTrue)
+    -- 3. Monta o conteúdo da conta
     -- ------------------------------------------------------------------
     v_dados := jsonb_build_object(
-        'instance_id',         '00000000-0000-0000-0000-000000000000'::uuid,
-        'id',                  v_usuario,
-        'aud',                 'authenticated',
-        'role',                'authenticated',
-        'email',               v_email,
-        'encrypted_password',  v_hash,
-        'email_confirmed_at',  now(),
-        'raw_app_meta_data',   jsonb_build_object(
-                                 'provider',  'email',
-                                 'providers', jsonb_build_array('email'),
-                                 'papel',     'administrador'
-                             ),
-        'raw_user_meta_data',  jsonb_build_object('nome', v_nome, 'email', v_email),
-        'created_at',          now(),
-        'updated_at',          now(),
-        'is_sso_user',         false,
-        'is_anonymous',        false
+        -- identidade da instância
+        'instance_id',                '00000000-0000-0000-0000-000000000000'::uuid,
+        'id',                         v_usuario,
+        'aud',                        'authenticated',
+        'role',                       'authenticated',
+
+        -- e-mail e senha
+        'email',                      v_email,
+        'encrypted_password',         v_hash,
+        'email_confirmed_at',         now(),
+        'confirmation_sent_at',       now(),
+
+        -- metadados: é daqui que o GoTrue monta o papel do usuário
+        'raw_app_meta_data',          jsonb_build_object(
+                                          'provider',  'email',
+                                          'providers', jsonb_build_array('email'),
+                                          'papel',     'administrador'
+                                      ),
+        'raw_user_meta_data',         jsonb_build_object(
+                                          'nome',            v_nome,
+                                          'email',           v_email,
+                                          'email_verified',  true,
+                                          'phone_verified',  false,
+                                          'sub',             v_usuario::text
+                                      ),
+
+        -- COLUNAS DE TOKEN: o GoTrue exige string vazia, nunca NULL.
+        -- Se alguma delas ficar NULL, o login responde HTTP 500
+        -- "Database error querying schema".
+        'confirmation_token',         '',
+        'recovery_token',             '',
+        'email_change_token_new',     '',
+        'email_change',               '',
+        'phone_change_token',         '',
+        'phone_change',               '',
+        'reauthentication_token',      '',
+
+        -- datetimes
+        'created_at',                 now(),
+        'updated_at',                 now(),
+
+        -- flags
+        'is_sso_user',                false,
+        'is_anonymous',               false
     );
 
-    -- Somente colunas comuns entram no INSERT: colunas "generated"
-    -- (attgenerated <> '') são calculadas pelo banco e não aceitam valor.
+    -- Só entram no INSERT as colunas que existem nesta versão do GoTrue e
+    -- que não são "generated" (essas são calculadas pelo banco).
     select coalesce(array_agg(c.column_name order by c.ordinal_position), '{}'::text[])
       into v_colunas
       from information_schema.columns c
-      join pg_catalog.pg_class t       on t.relname = c.table_name
-      join pg_catalog.pg_namespace ns   on ns.oid = t.relnamespace and ns.nspname = c.table_schema
-      join pg_catalog.pg_attribute a    on a.attrelid = t.oid and a.attname = c.column_name
+      join pg_catalog.pg_class t     on t.relname = c.table_name
+      join pg_catalog.pg_namespace ns on ns.oid = t.relnamespace and ns.nspname = c.table_schema
+      join pg_catalog.pg_attribute a  on a.attrelid = t.oid and a.attname = c.column_name
      where c.table_schema = 'auth'
        and c.table_name = 'users'
        and c.column_name = any (array(select jsonb_object_keys(v_dados)))
        and a.attgenerated = '';
 
+    -- Se sobrou alguma coluna obrigatória sem valor, avisa com o nome em vez
+    -- de falhar com uma mensagem genérica.
     select coalesce(array_agg(c.column_name order by c.column_name), '{}'::text[])
       into v_faltando
       from information_schema.columns c
-      join pg_catalog.pg_class t       on t.relname = c.table_name
-      join pg_catalog.pg_namespace ns   on ns.oid = t.relnamespace and ns.nspname = c.table_schema
-      join pg_catalog.pg_attribute a    on a.attrelid = t.oid and a.attname = c.column_name
+      join pg_catalog.pg_class t     on t.relname = c.table_name
+      join pg_catalog.pg_namespace ns on ns.oid = t.relnamespace and ns.nspname = c.table_schema
+      join pg_catalog.pg_attribute a  on a.attrelid = t.oid and a.attname = c.column_name
      where c.table_schema = 'auth'
        and c.table_name = 'users'
        and c.is_nullable = 'NO'
@@ -1420,19 +1455,46 @@ begin
        and c.table_name = 'users'
        and c.column_name = any (v_colunas);
 
-    v_sql := 'insert into auth.users (' || array_to_string(v_colunas, ', ') || ') values (' || v_valores || ')';
-
     if v_existe then
-        -- conta já existente: atualiza senha, papel e nome (sem duplicar)
-        v_sql := 'update auth.users set '
-              || 'encrypted_password = ' || format('%L', v_hash) || ', '
-              || 'email_confirmed_at = coalesce(email_confirmed_at, now()), '
-              || 'raw_app_meta_data = coalesce(raw_app_meta_data, ''{}''::jsonb) || '
-              || format('%L', jsonb_build_object('papel', 'administrador')) || '::jsonb, '
-              || 'raw_user_meta_data = coalesce(raw_user_meta_data, ''{}''::jsonb) || '
-              || format('%L', jsonb_build_object('nome', v_nome)) || '::jsonb, '
-              || 'updated_at = now() '
-              || 'where id = ' || quote_literal(v_usuario::text) || '::uuid';
+        -- Conta já existe: REPARA (tokens vazios, papel, senha) sem duplicar.
+        -- 'id' e 'created_at' ficam intactos.
+        select coalesce(array_agg(c.column_name order by c.ordinal_position), '{}'::text[])
+          into v_colunas
+          from information_schema.columns c
+         where c.table_schema = 'auth'
+           and c.table_name = 'users'
+           and c.column_name = any (v_colunas)
+           and c.column_name not in ('id', 'created_at');
+
+        select string_agg(
+                   case when c.data_type = 'jsonb'
+                        then format('%L', v_dados -> c.column_name)
+                        else format('%L', v_dados ->> c.column_name)
+                   end,
+                   ', ' order by c.ordinal_position)
+          into v_valores
+          from information_schema.columns c
+         where c.table_schema = 'auth'
+           and c.table_name = 'users'
+           and c.column_name = any (v_colunas);
+
+        v_sql := 'update auth.users set ';
+        select string_agg(
+                   c.column_name || ' = ' ||
+                   case when c.data_type = 'jsonb'
+                        then format('%L', v_dados -> c.column_name)
+                        else format('%L', v_dados ->> c.column_name)
+                   end,
+                   ', ' order by c.ordinal_position)
+          into v_valores
+          from information_schema.columns c
+         where c.table_schema = 'auth'
+           and c.table_name = 'users'
+           and c.column_name = any (v_colunas);
+
+        v_sql := v_sql || v_valores || ' where id = ' || quote_literal(v_usuario::text) || '::uuid';
+    else
+        v_sql := 'insert into auth.users (' || array_to_string(v_colunas, ', ') || ') values (' || v_valores || ')';
     end if;
 
     execute v_sql;
@@ -1447,7 +1509,7 @@ begin
       into v_ja_tem_ident;
 
     if not v_ja_tem_ident then
-        v_dados_ident := jsonb_build_object(
+        v_dados := jsonb_build_object(
             'id',             gen_random_uuid(),
             'provider_id',    v_usuario::text,
             'user_id',        v_usuario,
@@ -1464,9 +1526,6 @@ begin
             'updated_at',     now()
         );
 
-        -- Mesma regra das colunas geradas: em projetos mais novos,
-        -- auth.identities.email é calculada a partir de identity_data
-        -- (generated always as ...) e não pode receber valor no INSERT.
         select coalesce(array_agg(c.column_name order by c.ordinal_position), '{}'::text[])
           into v_colunas
           from information_schema.columns c
@@ -1475,7 +1534,7 @@ begin
           join pg_catalog.pg_attribute a  on a.attrelid = t.oid and a.attname = c.column_name
          where c.table_schema = 'auth'
            and c.table_name = 'identities'
-           and c.column_name = any (array(select jsonb_object_keys(v_dados_ident)))
+           and c.column_name = any (array(select jsonb_object_keys(v_dados)))
            and a.attgenerated = '';
 
         select coalesce(array_agg(c.column_name order by c.column_name), '{}'::text[])
@@ -1498,8 +1557,8 @@ begin
 
         select string_agg(
                    case when c.data_type = 'jsonb'
-                        then format('%L', v_dados_ident -> c.column_name)
-                        else format('%L', v_dados_ident ->> c.column_name)
+                        then format('%L', v_dados -> c.column_name)
+                        else format('%L', v_dados ->> c.column_name)
                    end,
                    ', ' order by c.ordinal_position)
           into v_valores
@@ -1515,20 +1574,30 @@ begin
     -- ------------------------------------------------------------------
     -- 5. Confirmação
     -- ------------------------------------------------------------------
-    raise notice 'Administrador criado: % (papel: administrador).', v_email;
-    raise notice 'Agora entre em https://conexoes-polo1.vercel.app/admin/ com este e-mail e a senha definida acima.';
+    raise notice 'Administrador pronto: % (papel: administrador).', v_email;
+    raise notice 'Entre em https://conexoes-polo1.vercel.app/admin/ com este e-mail e a senha definida acima.';
 end;
 $$;
 
 
 -- =============================================================================
--- Conferência: lista os administradores já cadastrados
+-- Conferência: administrators cadastrados e conferência das colunas que o
+-- GoTrue exige como string vazia (nunca NULL).
+--
+-- A contagem de colunas nulas é feita sobre o JSON da linha, para funcionar
+-- em qualquer versão do schema (algumas colunas de token não existem em
+-- projetos mais antigos).
 -- =============================================================================
 select
     u.email,
-    u.email_confirmed_at is not null               as email_confirmado,
-    coalesce(u.raw_app_meta_data ->> 'papel', '')  as papel,
-    u.raw_user_meta_data  ->> 'nome'               as nome,
+    u.raw_app_meta_data ->> 'papel' as papel,
+    u.email_confirmed_at is not null as email_confirmado,
+    (select count(*)
+       from jsonb_each_text(to_jsonb(u)) k
+      where k.key in ('confirmation_token', 'recovery_token', 'email_change_token_new',
+                      'email_change', 'phone_change_token', 'phone_change',
+                      'reauthentication_token')
+        and k.value is null) as colunas_de_token_nulas,
     (select count(*) from auth.identities i
       where i.user_id = u.id and i.provider = 'email') as identidades
 from auth.users u

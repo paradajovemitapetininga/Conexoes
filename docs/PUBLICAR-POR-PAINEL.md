@@ -31,8 +31,13 @@ e cria o **primeiro administrador**, já com o papel `administrador` gravado no
 
 3. Pronto. O painel já aceita login em <https://conexoes-polo1.vercel.app/admin/>.
 
+> **Se as migrations já foram aplicadas** (confira com a consulta do passo 1
+> abaixo: se `select version from supabase_migrations.schema_migrations`
+> retornar 4 linhas), você pode usar só o arquivo menor
+> **`supabase/criar-primeiro-admin.sql`** — mesmo bloco, sem as migrations.
+
 > O arquivo pode ser executado quantas vezes quiser: as migrations são
-> idempotentes e a criação do administrador atualiza a conta em vez de
+> idempotentes e a criação do administrador **repara** a conta em vez de
 > duplicá-la. A senha é guardada como hash bcrypt — nunca em texto puro.
 
 **Se preferir não editar o arquivo**, me mande a senha do banco
@@ -41,6 +46,14 @@ tudo por aqui e confiro o resultado.
 
 **Depois disso** (para gerenciar os demais administradores pela tela do
 painel), publique a Edge Function `admin-usuarios` — passo 2 abaixo.
+
+### Se o login responder "Não foi possível entrar agora"
+
+Esse erro em vermelho significa que o servidor de autenticação (GoTrue) não
+conseguiu ler a conta. A causa quase sempre é uma coluna de token da tabela
+`auth.users` preenchida com `NULL` em vez de string vazia — o GoTrue exige
+`''`. O arquivo `criar-primeiro-admin.sql` já grava essas colunas
+corretamente e repara contas antigas; basta reexecutá-lo.
 
 ---
 

@@ -243,6 +243,11 @@ servido localmente em navegador real.
 | 30 | Arquivos internos fora do site público (`supabase/`, `docs/`, `scripts/`) | **Aprovado — 404** |
 | 31 | `auth.identities.email` como coluna **gerada** (`generated always as`) — schema real do projeto | **Aprovado** |
 | 32 | Arquivo único reexecutado após falha parcial (usuário criado, identidade faltando) | **Aprovado** |
+| 33 | Schema do GoTrue com as colunas de token **sem DEFAULT** (o caso real do projeto) | **Aprovado** |
+| 34 | Colunas de token (`confirmation_token`, `recovery_token`, `email_change_token_new`, `email_change`, `phone_change_token`, `phone_change`, `reauthentication_token`) gravadas como **string vazia**, nunca NULL | **Aprovado** |
+| 35 | Hash bcrypt com **custo 10** (igual ao do GoTrue) | **Aprovado** |
+| 36 | **Reparo** de uma conta já criada com tokens NULL: a reexecução conserta sem duplicar | **Aprovado** |
+| 37 | Login rejeitado por e-mail inexistente (400) vs. erro de schema (500) — comportamento do GoTrue reproduzido | **Aprovado** |
 
 > **Defeitos encontrados e corrigidos durante a criação do arquivo único**
 > (detectados pelo teste contra Postgres real, não por leitura):
@@ -252,11 +257,14 @@ servido localmente em navegador real.
 > | 1 | O hash da senha era gravado como texto da expressão (`extensions.crypt(...)`) em vez do valor do hash | A expressão passou a ser executada (`execute ... into`) antes de ser gravada |
 > | 2 | O `UPDATE` montava o `uuid` sem aspas (`where id = 9f76a828-...`) e quebrava a sintaxe | O id passou a ser gravado com `quote_literal(...)::uuid` |
 > | 3 | O `INSERT` em `auth.identities` tentava gravar a coluna `email`, que em projetos novos é **gerada** (`generated always as (identity_data ->> 'email')`) — erro `428C9 cannot insert a non-DEFAULT value into column "email"` | As colunas geradas (`pg_attribute.attgenerated <> ''`) passaram a ser excluídas do `INSERT`; o valor vem do `identity_data` |
+> | 4 | As colunas de token de `auth.users` ficavam **NULL**, e o GoTrue responde `500 Database error querying schema` no login (HTTP 500 em vez de 400) | Passaram a ser gravadas como string vazia (`''`), que é o que o GoTrue exige; o arquivo passou a **reparar** contas antigas |
 >
-> Os três bugs só apareceram porque o arquivo foi executado contra um
+> Os bugs acima só apareceram porque o arquivo foi executado contra um
 > Postgres real (PGlite falando o protocolo wire) com o schema do GoTrue
 > reproduzido — não por revisão de texto. O terceiro só apareceu na execução
-> real no projeto, e foi reproduzido no teste antes da correção.
+> real no projeto, e o quarto apareceu ao reproduzir o comportamento do GoTrue
+> (erro 500 para e-mail existente × erro 400 para e-mail inexistente) contra a
+> base de teste.
 
 > Os itens 14 dependem de credenciais que ficam com a instituição (Personal
 > Access Token e segredo de bootstrap) e não são executáveis aqui. O código das
