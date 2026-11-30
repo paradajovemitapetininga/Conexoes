@@ -1377,20 +1377,30 @@ begin
         'is_anonymous',        false
     );
 
+    -- Somente colunas comuns entram no INSERT: colunas "generated"
+    -- (attgenerated <> '') são calculadas pelo banco e não aceitam valor.
     select coalesce(array_agg(c.column_name order by c.ordinal_position), '{}'::text[])
       into v_colunas
       from information_schema.columns c
+      join pg_catalog.pg_class t       on t.relname = c.table_name
+      join pg_catalog.pg_namespace ns   on ns.oid = t.relnamespace and ns.nspname = c.table_schema
+      join pg_catalog.pg_attribute a    on a.attrelid = t.oid and a.attname = c.column_name
      where c.table_schema = 'auth'
        and c.table_name = 'users'
-       and c.column_name = any (array(select jsonb_object_keys(v_dados)));
+       and c.column_name = any (array(select jsonb_object_keys(v_dados)))
+       and a.attgenerated = '';
 
     select coalesce(array_agg(c.column_name order by c.column_name), '{}'::text[])
       into v_faltando
       from information_schema.columns c
+      join pg_catalog.pg_class t       on t.relname = c.table_name
+      join pg_catalog.pg_namespace ns   on ns.oid = t.relnamespace and ns.nspname = c.table_schema
+      join pg_catalog.pg_attribute a    on a.attrelid = t.oid and a.attname = c.column_name
      where c.table_schema = 'auth'
        and c.table_name = 'users'
        and c.is_nullable = 'NO'
        and c.column_default is null
+       and a.attgenerated = ''
        and not (c.column_name = any (v_colunas));
 
     if array_length(v_faltando, 1) > 0 then
@@ -1454,20 +1464,31 @@ begin
             'updated_at',     now()
         );
 
+        -- Mesma regra das colunas geradas: em projetos mais novos,
+        -- auth.identities.email é calculada a partir de identity_data
+        -- (generated always as ...) e não pode receber valor no INSERT.
         select coalesce(array_agg(c.column_name order by c.ordinal_position), '{}'::text[])
           into v_colunas
           from information_schema.columns c
+          join pg_catalog.pg_class t     on t.relname = c.table_name
+          join pg_catalog.pg_namespace ns on ns.oid = t.relnamespace and ns.nspname = c.table_schema
+          join pg_catalog.pg_attribute a  on a.attrelid = t.oid and a.attname = c.column_name
          where c.table_schema = 'auth'
            and c.table_name = 'identities'
-           and c.column_name = any (array(select jsonb_object_keys(v_dados_ident)));
+           and c.column_name = any (array(select jsonb_object_keys(v_dados_ident)))
+           and a.attgenerated = '';
 
         select coalesce(array_agg(c.column_name order by c.column_name), '{}'::text[])
           into v_faltando
           from information_schema.columns c
+          join pg_catalog.pg_class t     on t.relname = c.table_name
+          join pg_catalog.pg_namespace ns on ns.oid = t.relnamespace and ns.nspname = c.table_schema
+          join pg_catalog.pg_attribute a  on a.attrelid = t.oid and a.attname = c.column_name
          where c.table_schema = 'auth'
            and c.table_name = 'identities'
            and c.is_nullable = 'NO'
            and c.column_default is null
+           and a.attgenerated = ''
            and not (c.column_name = any (v_colunas));
 
         if array_length(v_faltando, 1) > 0 then

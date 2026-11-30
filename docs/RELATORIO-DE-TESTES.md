@@ -241,6 +241,8 @@ servido localmente em navegador real.
 | 28 | `/admin/` publicado: redireciona para o login e mostra o formulário | **Aprovado** |
 | 29 | `/cursos/<slug>` publicado e funcional | **Aprovado** |
 | 30 | Arquivos internos fora do site público (`supabase/`, `docs/`, `scripts/`) | **Aprovado — 404** |
+| 31 | `auth.identities.email` como coluna **gerada** (`generated always as`) — schema real do projeto | **Aprovado** |
+| 32 | Arquivo único reexecutado após falha parcial (usuário criado, identidade faltando) | **Aprovado** |
 
 > **Defeitos encontrados e corrigidos durante a criação do arquivo único**
 > (detectados pelo teste contra Postgres real, não por leitura):
@@ -249,10 +251,12 @@ servido localmente em navegador real.
 > |---|---------|----------|
 > | 1 | O hash da senha era gravado como texto da expressão (`extensions.crypt(...)`) em vez do valor do hash | A expressão passou a ser executada (`execute ... into`) antes de ser gravada |
 > | 2 | O `UPDATE` montava o `uuid` sem aspas (`where id = 9f76a828-...`) e quebrava a sintaxe | O id passou a ser gravado com `quote_literal(...)::uuid` |
+> | 3 | O `INSERT` em `auth.identities` tentava gravar a coluna `email`, que em projetos novos é **gerada** (`generated always as (identity_data ->> 'email')`) — erro `428C9 cannot insert a non-DEFAULT value into column "email"` | As colunas geradas (`pg_attribute.attgenerated <> ''`) passaram a ser excluídas do `INSERT`; o valor vem do `identity_data` |
 >
-> Os dois bugs só apareceram porque o arquivo foi executado contra um
+> Os três bugs só apareceram porque o arquivo foi executado contra um
 > Postgres real (PGlite falando o protocolo wire) com o schema do GoTrue
-> reproduzido — não por revisão de texto.
+> reproduzido — não por revisão de texto. O terceiro só apareceu na execução
+> real no projeto, e foi reproduzido no teste antes da correção.
 
 > Os itens 14 dependem de credenciais que ficam com a instituição (Personal
 > Access Token e segredo de bootstrap) e não são executáveis aqui. O código das
