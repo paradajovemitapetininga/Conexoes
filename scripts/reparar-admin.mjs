@@ -335,7 +335,6 @@ async function reparar(chaves) {
 
   if (doAlvo.length) {
     linha(`  Existe ${doAlvo.length} conta(s) com este e-mail, mas nenhuma com o papel "${opcoes.papel}".`);
-    linha("  A conta será promovida (mantendo o id e o histórico de acesso).");
 
     // Contas "casca" do mesmo e-mail (sem confirmação, sem papel, sem
     // identidade e sem histórico de acesso) são sobras de tentativas de
@@ -351,7 +350,31 @@ async function reparar(chaves) {
         linha(`  ✓ conta vazia removida: ${casca.id}`);
     }
 
-    const alvo = doAlvo.find((u) => !ehContaVazia(u)) ?? doAlvo[0];
+    const restantes = doAlvo.filter((u) => !ehContaVazia(u));
+
+    if (restantes.length === 0) {
+      // Todas as contas deste e-mail eram sobras vazias e acabaram de ser
+      // removidas: a conta do administrador é criada do zero.
+      linha("  Todas as contas deste e-mail eram sobras vazias: criando a conta do administrador.");
+
+      const criado = await adminApi(chaves.serviceRole, "users", {
+        metodo: "POST",
+        corpo: {
+          email: opcoes.email,
+          password: senha,
+          email_confirm: true,
+          user_metadata: { nome: "Coordenação do Polo 1" },
+          app_metadata: { provider: "email", providers: ["email"], papel: opcoes.papel }
+        }
+      });
+
+      linha(`  ✓ Conta criada (id ${criado?.id}).`);
+      return;
+    }
+
+    linha("  A conta será promovida (mantendo o id e o histórico de acesso).");
+
+    const alvo = restantes[0];
     const promovido = await adminApi(chaves.serviceRole, `users/${alvo.id}`, {
       metodo: "PUT",
       corpo: {
