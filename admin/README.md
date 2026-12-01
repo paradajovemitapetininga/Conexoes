@@ -73,6 +73,7 @@ admin/
     ├── config.js           URL e chave pública do Supabase
     ├── supabaseClient.js   cria o client único (window.supabaseClient)
     ├── authService.js      login/sessão + regras de papel
+    ├── diagnostico.js       registro de diagnóstico (sem segredos)
     ├── guard.js            proteção das páginas (redireciona e esconde o body)
     ├── api.js              leituras (PostgREST) e escritas (Edge Functions)
     ├── ui.js               utilidades de DOM, formatação e diálogos
@@ -81,8 +82,24 @@ admin/
 ```
 
 Os scripts são *scripts clássicos* (sem `import`/`export`), carregados na
-ordem: `config` → `supabaseClient` → `authService` → `guard` no `<head>` e
-`ui` → `api` → `confirmarSenha` → `pages/<página>` no fim do `<body>`.
+ordem: `config` → `supabaseClient` → `authService` → `diagnostico` → `guard`
+no `<head>` e `ui` → `api` → `confirmarSenha` → `pages/<página>` no fim do
+`<body>`.
+
+### Diagnóstico
+
+O `diagnostico.js` registra o que aconteceu em cada login e em cada
+validação de sessão, **sem expor segredos** (senha, token e chave são
+substituídos por `[oculto]`). Para consultar:
+
+```js
+diagnostico.resumo()   // histórico da sessão, pronto para colar num chamado
+diagnostico.limpar()   // apaga o histórico
+```
+
+O código real do erro do Supabase Auth (`invalid_credentials`,
+`email_not_confirmed`, falha de rede…) fica no `console` com o prefixo
+`[diagnostico]`. Ver `docs/LOGIN-ADMINISTRATIVO.md`.
 
 ## 4. Papéis
 
@@ -97,6 +114,8 @@ O papel vem de `user.app_metadata.papel` (gravado **só pelo servidor**):
 O `guard.js` cuida disso:
 
 - sem sessão válida → `login.html`;
+- **sem papel válido** → `login.html?motivo=sem-permissao` (a sessão é encerrada:
+  estar autenticado não é o mesmo que ter autorização);
 - papel insuficiente para a página → `login.html?redirect=<página>` (e o login
   devolve a pessoa ao painel inicial quando ela não pode abrir a página pedida);
 - sessão encerrada em outra aba → volta para o login;

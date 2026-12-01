@@ -1,10 +1,28 @@
 -- =============================================================================
 -- Criar (ou reparar) o PRIMEIRO administrador do Conexões Polo 1
 -- -----------------------------------------------------------------------------
--- COMO USAR
+-- !! CAMINHO DE EMERGÊNCIA — o caminho oficial é scripts/reparar-admin.mjs !!
+--
+-- Este arquivo grava DIRETO em auth.users e auth.identities. Isso é frágil
+-- (o esquema do auth muda entre versões do GoTrue) e depende de o SQL Editor
+-- estar aberto NO MESMO projeto que o painel usa — o painel aponta para
+-- cuameefomltdijuygzoy (veja admin/js/config.js). Executar este arquivo em
+-- outro projeto cria a conta lá, e o painel continua respondendo
+-- "E-mail ou senha inválidos." sem dar nenhuma pista.
+--
+-- Prefira sempre:
+--     export SUPABASE_ACCESS_TOKEN='sbp_...'
+--     export SENHA_ADMIN='a-senha'
+--     node scripts/reparar-admin.mjs --reparar
+-- (API oficial do Supabase, em ambiente seguro, sem tocar em auth.users)
+--
+-- Diagnóstico do problema: docs/LOGIN-ADMINISTRATIVO.md
+--
+-- COMO USAR (só em emergência)
 --   1. Edite as três constantes do bloco "CONFIGURAÇÃO" (lá em baixo).
 --   2. Execute o arquivo inteiro no SQL Editor do Supabase (pode rodar de novo:
 --      se o usuário já existir, a conta é REPARADA, sem duplicar).
+--   3. CONFIRME que o SQL Editor está no projeto cuameefomltdijuygzoy.
 --
 -- O QUE ESTE ARQUIVO FAZ
 --   Cria a conta do administrador nas tabelas do Supabase Auth com o papel

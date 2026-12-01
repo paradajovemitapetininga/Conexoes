@@ -24,6 +24,8 @@
 
     const ERRO_GENERICO = "E-mail ou senha inválidos.";
     const ERRO_INESPERADO = "Não foi possível entrar agora. Tente novamente em instantes.";
+    const ERRO_NAO_CONFIRMADO = "Seu e-mail ainda não foi confirmado. Confira a caixa de entrada ou peça um novo link de confirmação.";
+    const ERRO_REDE = "Não foi possível falar com o servidor de autenticação. Verifique a conexão e tente novamente.";
 
     const formulario = document.getElementById("form-login");
     const campoEmail = document.getElementById("campo-email");
@@ -55,13 +57,75 @@
         window.location.replace(resolverDestino(papel));
     }
 
+    /**
+     * Traduz o erro do Supabase Auth em uma mensagem de tela.
+     *
+     * Cada causa tem uma mensagem própria: antes, qualquer erro 400 virava
+     * "E-mail ou senha inválidos." — inclusive "e-mail não confirmado" e
+     * "usuário não encontrado", que são problemas diferentes do que a
+     * mensagem sugeria.
+     *
+     * @param {{status?:number, code?:string, message?:string}|null} error
+     * @returns {string}
+     */
+    function mensagemParaErro(error) {
+        const { status, codigo, rede } = authService.descreverErro(error);
+
+        if (codigo === "email_not_confirmed") return ERRO_NAO_CONFIRMADO;
+        if (rede) return ERRO_REDE;
+
+        // 400 / invalid_credentials: credencial errada OU e-mail inexistente.
+        // A mensagem é genérica de propósito: não revela se o e-mail existe.
+        if (codigo === "invalid_credentials" || codigo === "user_not_found" || status === 400) {
+            return ERRO_GENERICO;
+        }
+
+        return ERRO_INESPERADO;
+    }
+
+    /** Mostra a mensagem correspondente ao motivo pelo qual o painel devolveu o usuário. */
+    function mostrarMotivo() {
+        const motivo = new URLSearchParams(window.location.search).get("motivo");
+        if (!motivo) return;
+
+        if (motivo === "sem-permissao") {
+            ui.mostrarFeedback(
+                feedbackErro,
+                "erro",
+                "Seu acesso não tem permissão para o painel administrativo. Fale com o administrador."
+            );
+            return;
+        }
+
+        if (motivo === "sessao-expirada") {
+            ui.mostrarFeedback(
+                feedbackErro,
+                "info",
+                "Sua sessão expirou. Entre novamente para continuar."
+            );
+        }
+    }
+
     /** Se já existe sessão válida, entra direto no painel. */
     async function verificarSessaoExistente() {
         const { session } = await authService.getSession();
         if (!session) return;
 
         const { user } = await authService.getUser();
-        if (user) irParaPainel(authService.papelDe(user));
+        if (!user) return;
+
+        const papel = authService.papelDe(user);
+        if (!authService.temPapel(papel)) {
+            await authService.signOut();
+            ui.mostrarFeedback(
+                feedbackErro,
+                "erro",
+                "Seu acesso não tem permissão para o painel administrativo. Fale com o administrador."
+            );
+            return;
+        }
+
+        irParaPainel(papel);
     }
 
     function validarCampos() {
@@ -103,22 +167,50 @@
             const { user, error } = await authService.signIn(campoEmail.value.trim(), campoSenha.value);
 
             if (error || !user) {
-                // 400 = credenciais inválidas. Mensagem genérica: não revela se o e-mail existe.
-                const mensagem = error?.status === 400 ? ERRO_GENERICO : ERRO_INESPERADO;
-                ui.mostrarFeedback(feedbackErro, "erro", mensagem);
+                const descricao = authService.descreverErro(error);
+
+                // Registro sem a senha: só o código e o status do erro.
+                diagnostico.registrar("login.falha", {
+                    codigo: descricao.codigo,
+                    status: descricao.status,
+                    email: campoEmail.value.trim()
+                });
+
+                ui.mostrarFeedback(feedbackErro, "erro", mensagemParaErro(error));
                 campoSenha.value = "";
                 campoSenha.focus();
                 return;
             }
 
-            irParaPainel(authService.papelDe(user));
+            const papel = authService.papelDe(user);
+
+            // Autenticado sem papel: encerra a sessão e explica o motivo.
+            if (!authService.temPapel(papel)) {
+                diagnostico.registrar("login.sem-papel", { email: user.email });
+                await authService.signOut();
+                ui.mostrarFeedback(
+                    feedbackErro,
+                    "erro",
+                    "Seu acesso não tem permissão para o painel administrativo. Fale com o administrador."
+                );
+                return;
+            }
+
+            diagnostico.registrar("login.ok", { email: user.email, papel });
+
+            irParaPainel(papel);
         } catch (falha) {
             console.error("[login] Erro inesperado:", falha);
+            diagnostico.registrar("login.erro", {
+                mensagem: String(falha?.message ?? falha)
+            });
             ui.mostrarFeedback(feedbackErro, "erro", ERRO_INESPERADO);
         } finally {
             ui.definirCarregando(botaoEntrar, false);
         }
     });
+
+    mostrarMotivo();
 
     verificarSessaoExistente().catch((falha) => {
         console.error("[login] Falha ao verificar sessão existente:", falha);

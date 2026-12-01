@@ -66,7 +66,8 @@ apagado, sobrescrito ou inventado.
 - **VLibras** integrado, com o avatar 3D oficial do Governo Federal.
 - Botões flutuantes organizados para nunca se sobreporem.
 
-Detalhes: `docs/ACESSIBILIDADE.md` · `docs/RELATORIO-DE-TESTES.md`
+Detalhes: `docs/ACESSIBILIDADE.md` · `docs/RELATORIO-DE-TESTES.md` ·
+`docs/LOGIN-ADMINISTRATIVO.md` (login do painel: causa, correção e testes)
 
 ---
 
@@ -114,7 +115,7 @@ admin/
   login.html  index.html  cursos.html  horarios.html
   categorias.html  professores.html  historico.html  administradores.html
   css/admin.css
-  js/{config,supabaseClient,authService,guard,api,ui,confirmarSenha}.js
+  js/{config,supabaseClient,authService,diagnostico,guard,api,ui,confirmarSenha}.js
   js/pages/*.js
 supabase/
   migrations/*.sql
@@ -126,6 +127,8 @@ scripts/
   aplicar-migrations.mjs    ← aplica as migrations (só a senha do banco)
   publicar-edge-functions.sh← publica as funções (PAT do Supabase)
   criar-primeiro-admin.sh   ← cria o 1º administrador (segredo de bootstrap)
+  reparar-admin.mjs         ← diagnóstico/reparo da conta admin (API oficial)
+  testar-painel.mjs         ← matriz de testes do login (Playwright)
   ativar-userway.mjs        ← grava o código da conta UserWay
 docs/
   INSTALACAO.md  MANUAL-DE-USO.md  RELATORIO-DE-TESTES.md

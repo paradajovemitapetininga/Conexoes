@@ -28,6 +28,9 @@ const authService = (function () {
         leitor: "Leitor"
     });
 
+    // Papéis aceitos pelo painel — os mesmos validados pelo servidor.
+    const PAPEIS = Object.freeze(Object.keys(ROTULOS_PAPEL));
+
     const auth = () => window.supabaseClient.auth;
 
     /** Papel do usuário a partir do app_metadata (string vazia quando não há papel). */
@@ -47,21 +50,53 @@ const authService = (function () {
         return (NIVEIS[papel] ?? 0) >= (NIVEIS[minimo] ?? Number.MAX_SAFE_INTEGER);
     }
 
-    /** true quando o papel pode abrir a página informada. */
+    /** true quando o papel é um dos papéis válidos do painel. */
+    function temPapel(papel) {
+        return typeof papel === "string" && Object.prototype.hasOwnProperty.call(NIVEIS, papel);
+    }
+
+    /**
+     * true quando o papel pode abrir a página informada.
+     *
+     * Sem um papel válido o acesso é NEGADO em todas as páginas: estar
+     * autenticado não é o mesmo que ter autorização. Antes, um usuário
+     * autenticado sem papel abria o painel inteiro (menos administradores.html).
+     */
     function permitido(pagina, papel) {
+        if (!temPapel(papel)) return false;
+
         const minimo = PERMISSOES_PAGINA[pagina];
         return minimo ? temNivel(papel, minimo) : true;
+    }
+
+    /**
+     * Normaliza um erro do Supabase Auth para diagnóstico e para a tela.
+     * Não devolve a mensagem original ao usuário: ela vaza se o e-mail existe.
+     *
+     * @param {{status?:number, code?:string, message?:string}|null} error
+     * @returns {{status:number, codigo:string, mensagem:string, rede:boolean}}
+     */
+    function descreverErro(error) {
+        const status = Number.isFinite(error?.status) ? error.status : 0;
+        const codigo = typeof error?.code === "string" ? error.code : "";
+        const mensagem = typeof error?.message === "string" ? error.message : "";
+        const rede = /failed to fetch|networkerror|network request failed|load failed/i.test(mensagem);
+
+        return { status, codigo, mensagem, rede: rede || (!status && !!mensagem) };
     }
 
     return Object.freeze({
         NIVEIS,
         PERMISSOES_PAGINA,
         ROTULOS_PAPEL,
+        PAPEIS,
 
         papelDe,
         nomeDe,
         temNivel,
+        temPapel,
         permitido,
+        descreverErro,
 
         /**
          * Login com e-mail e senha.
