@@ -12,8 +12,22 @@ project_id = "cuameefomltdijuygzoy"
 verify_jwt = true
 
 [functions.admin-usuarios]
-# Mesma regra da admin-ops: sem sessão válida, a função recusa a chamada.
-verify_jwt = true
+# ATENÇÃO: verify_jwt = false (diferente da admin-ops, e por um motivo).
+#
+# O caminho de bootstrap — que cria o PRIMEIRO administrador — chama a função
+# SEM Authorization, usando apenas o cabeçalho "x-admin-setup-token". Com a
+# verificação da plataforma LIGADA, o gateway responde 401 ("Missing
+# authorization header") ANTES do código da função rodar: o bootstrap nunca
+# chega a ser avaliado.
+#
+# Desligar a verificação do gateway é seguro aqui porque a função autoriza
+# TODA chamada por conta própria:
+#   • bootstrap  → exige o segredo ADMIN_SETUP_TOKEN configurado no projeto;
+#   • demais     → exige um JWT de administrador válido (auth.getUser) e o
+#                  papel "administrador" (exigirPapel).
+# Ou seja: sem o segredo e sem um administrador autenticado, a chamada é
+# recusada com 401 — o gateway não é o que segura a porta aqui.
+verify_jwt = false
 
 [db]
 # As migrations são aplicadas sempre na ordem dos arquivos em

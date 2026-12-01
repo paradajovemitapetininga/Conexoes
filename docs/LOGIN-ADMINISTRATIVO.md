@@ -128,7 +128,29 @@ Ou pelo GitHub Actions: copie `supabase/workflows/reparar-admin.yml` para
 `.github/workflows/`, cadastre `SUPABASE_ACCESS_TOKEN` como segredo do
 repositório e dispare **"Reparar acesso administrativo"**.
 
-### 4.3 O que **não** foi tocado
+### 4.3 O caminho oficial de criar o 1º administrador estava bloqueado
+
+Além de a conta não existir no projeto, o **bootstrap documentado nunca
+podia funcionar**: `admin-usuarios` era publicada com **Verify JWT ligado**
+(`supabase/config.toml`, `scripts/publicar-edge-functions.sh` e
+`supabase/workflows/publicar-supabase.yml`).
+
+O bootstrap chama a função **sem** `Authorization`, usando só o cabeçalho
+`x-admin-setup-token`. Com a verificação do gateway ligada, a plataforma
+responde `401 Missing authorization header` **antes** do código da função
+rodar — exatamente o que acontece com `admin-ops`:
+
+```
+POST /functions/v1/admin-ops  →  {"code":"UNAUTHORIZED_NO_AUTH_HEADER","message":"Missing authorization header"}
+```
+
+Corrigido: `admin-ops` continua com Verify JWT **ligado** (sempre exige
+sessão de administrador) e `admin-usuarios` passa a ser publicada com
+`--no-verify-jwt`. É seguro porque a função autoriza **toda** chamada por
+conta própria — ou o segredo `ADMIN_SETUP_TOKEN` confere, ou exige um JWT
+válido com o papel `administrador`.
+
+### 4.4 O que **não** foi tocado
 
 Catálogo público, páginas do site, estrutura visual, tabelas, migrations,
 políticas de RLS, cadastros de alunos, horários das oficinas e as demais

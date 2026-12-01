@@ -12,14 +12,17 @@
 #
 # O script:
 #   1. faz o link com o projeto (pede a senha do banco, se faltar);
-#   2. publica admin-ops e admin-usuarios (verify_jwt ligado, via config.toml);
+#   2. publica admin-ops (verify_jwt LIGADO) e admin-usuarios (verify_jwt
+#      DESLIGADO — a função autoriza a si mesma; ver supabase/config.toml);
 #   3. (opcional) define o segredo ADMIN_SETUP_TOKEN usado no 1º cadastro.
 #
 # SEM PAT? Use o caminho manual:
 #   Supabase → Edge Functions → Deploy a new function
 #     • nome: admin-ops        → cole supabase/functions/admin-ops/index.ts
 #     • nome: admin-usuarios  → cole supabase/functions/admin-usuarios/index.ts
-#     • Verify JWT: LIGADO nas duas
+#     • Verify JWT: LIGADO em admin-ops, DESLIGADO em admin-usuarios
+#       (com Verify JWT ligado, o gateway bloqueia o bootstrap antes da
+#        função rodar — ver supabase/config.toml)
 # =============================================================================
 set -euo pipefail
 
@@ -55,7 +58,7 @@ if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
     Supabase → Edge Functions → Deploy a new function
       • admin-ops        ← cole supabase/functions/admin-ops/index.ts
       • admin-usuarios  ← cole supabase/functions/admin-usuarios/index.ts
-      • Verify JWT: LIGADO nas duas
+      • Verify JWT: LIGADO em admin-ops, DESLIGADO em admin-usuarios
 TXT
   exit 1
 fi
@@ -74,8 +77,14 @@ fi
 
 # --- 2. Publicação das funções -------------------------------------------
 echo ""
-echo "→ Publicando as Edge Functions (verify_jwt ligado)..."
-"$CLI" functions deploy admin-ops admin-usuarios --use-api
+echo "→ Publicando a Edge Function admin-ops (verify_jwt ligado)..."
+"$CLI" functions deploy admin-ops --use-api
+
+# admin-usuarios precisa rodar SEM a verificação do gateway: o caminho de
+# bootstrap (primeiro administrador) não leva JWT, só o x-admin-setup-token.
+# A função valida a si mesma (segredo de bootstrap ou administrador autenticado).
+echo "→ Publicando a Edge Function admin-usuarios (verify_jwt desligado)..."
+"$CLI" functions deploy admin-usuarios --use-api --no-verify-jwt
 
 # --- 3. Segredo de bootstrap (opcional) -----------------------------------
 if [ -n "${ADMIN_SETUP_TOKEN:-}" ]; then
