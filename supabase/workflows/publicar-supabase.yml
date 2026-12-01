@@ -100,11 +100,18 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          supabase functions deploy admin-ops admin-usuarios --remote="$PROJECT_REF" --use-api
+          # admin-ops: Verify JWT LIGADO (sempre exige sessao de administrador).
+          # admin-usuarios: Verify JWT DESLIGADO - o caminho de bootstrap (criar o
+          # primeiro administrador) chama a funcao sem JWT, so com o
+          # x-admin-setup-token; com a verificacao do gateway ligado, o gateway
+          # responde 401 antes do codigo da funcao rodar. A funcao autoriza
+          # toda chamada por conta propria (ver supabase/config.toml).
+          supabase functions deploy admin-ops --remote="$PROJECT_REF" --use-api
+          supabase functions deploy admin-usuarios --remote="$PROJECT_REF" --use-api --no-verify-jwt
           {
             echo "### Edge Functions"
             echo ""
-            echo "admin-ops e admin-usuarios publicadas (Verify JWT ligado)."
+            echo "admin-ops publicada (Verify JWT ligado) e admin-usuarios publicada (Verify JWT desligado - a funcao se autoriza)."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Criar o primeiro administrador

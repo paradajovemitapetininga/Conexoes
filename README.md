@@ -120,7 +120,7 @@ admin/
 supabase/
   migrations/*.sql
   APLICAR-MIGRATIONS.sql   ← as 4 migrations em um arquivo só (SQL Editor)
-  config.toml              ← configuração do CLI (verify_jwt ligado)
+  config.toml              ← configuração do CLI (verify_jwt: ligado na admin-ops, desligado na admin-usuarios)
   functions/admin-ops/index.ts
   functions/admin-usuarios/index.ts
 scripts/

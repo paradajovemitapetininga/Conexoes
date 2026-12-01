@@ -129,10 +129,17 @@ Repita o passo 2 com:
 |-------|-------|
 | Nome | `admin-usuarios` |
 | Entry point | `index.ts` |
-| **Verify JWT** | **LIGADO** |
+| **Verify JWT** | **DESLIGADO** |
 
 Cole o conteúdo de `supabase/functions/admin-usuarios/index.ts` e clique em
 **Deploy**.
+
+> **Por que DESLIGADO aqui e LIGADO na `admin-ops`?** O caminho de bootstrap
+> (criar o *primeiro* administrador) chama esta função **sem**
+> `Authorization`, só com o cabeçalho `x-admin-setup-token`. Com o Verify
+> JWT ligado, o gateway responde `401 Missing authorization header` antes do
+> código da função rodar. Desligado, a função se autoriza sozinha: o segredo
+> de bootstrap **ou** um JWT válido de `administrador`.
 
 > O editor do painel já aceita o import `npm:@supabase/supabase-js@2.118.0`
 > usado nos dois arquivos — não é preciso instalar nada nem criar
@@ -235,7 +242,8 @@ correto para os demais usos do Auth.
 | Sintoma | Causa provável | O que fazer |
 |---------|---------------|-------------|
 | `404` ao chamar a função | função não foi publicada, ou o nome está diferente | confira o nome exato em Edge Functions |
-| `401` mesmo com token | Verify JWT desligado, ou o segredo não foi aplicado (falta o Deploy) | ligue o Verify JWT e redeploy |
+| `401` mesmo com token (na `admin-ops`) | Verify JWT desligado, ou o segredo não foi aplicado (falta o Deploy) | ligue o Verify JWT e redeploy |
+| `401 Missing authorization header` ao criar o 1º admin | Verify JWT **ligado** na `admin-usuarios` | desligue o Verify JWT e redeploy (o bootstrap não leva JWT) |
 | `confirmacao_ausente` ao criar admin | e-mail já cadastrado | entre no painel e crie pela tela Administradores |
 | `bootstrap_encerrado` | já existe administrador ativo | apague o segredo `ADMIN_SETUP_TOKEN` |
 | `new row violates row-level security policy` ao tentar escrever pela API | **comportamento esperado** — a escrita direta é bloqueada de propósito | use o painel |

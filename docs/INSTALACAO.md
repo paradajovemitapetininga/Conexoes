@@ -140,9 +140,16 @@ export SUPABASE_DB_PASSWORD='senha-do-banco'
 bash scripts/publicar-edge-functions.sh
 ```
 
-O script faz o `link` com o projeto e publica as duas funções com **Verify JWT
-ligado** (definido em `supabase/config.toml`), sem precisar de Docker. Se você
-também quiser o segredo de bootstrap já configurado:
+O script faz o `link` com o projeto e publica as duas funções sem
+precisar de Docker. O **Verify JWT** fica **ligado** em `admin-ops` e
+**desligado** em `admin-usuarios` (motivo em `supabase/config.toml`): o
+caminho de bootstrap — que cria o primeiro administrador — chama a função sem
+JWT, usando só o cabeçalho `x-admin-setup-token`; com a verificação do
+gateway ligada, o gateway responde 401 *antes* do código da função rodar. A
+função `admin-usuarios` autoriza toda chamada por conta própria (segredo de
+bootstrap ou administrador autenticado com o papel `administrador`).
+
+Se você também quiser o segredo de bootstrap já configurado:
 
 ```bash
 export ADMIN_SETUP_TOKEN=$(openssl rand -hex 24)
@@ -174,8 +181,17 @@ O que ela faz, em ordem, a cada alteração:
 
 1. Nome: `admin-usuarios`
 2. Cole o conteúdo de `supabase/functions/admin-usuarios/index.ts`
-3. **Verify JWT** ligado
+3. **Verify JWT DESLIGADO**
 4. Deploy
+
+> **Por que desligado?** O caminho de bootstrap (criar o *primeiro*
+> administrador) chama esta função **sem** `Authorization`, usando apenas o
+> cabeçalho `x-admin-setup-token`. Com o Verify JWT ligado, o gateway
+> responde `401 Missing authorization header` antes do código da função
+> rodar — o bootstrap nunca chega a ser avaliado. Desligar a verificação do
+> gateway é seguro porque a função autoriza **toda** chamada por conta
+> própria: ou o segredo de bootstrap confere, ou exige um JWT válido de
+> `administrador`.
 
 ### 3.3 Variáveis de ambiente (opcionais)
 
