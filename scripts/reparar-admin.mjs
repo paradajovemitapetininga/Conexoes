@@ -337,7 +337,21 @@ async function reparar(chaves) {
     linha(`  Existe ${doAlvo.length} conta(s) com este e-mail, mas nenhuma com o papel "${opcoes.papel}".`);
     linha("  A conta será promovida (mantendo o id e o histórico de acesso).");
 
-    const alvo = doAlvo[0];
+    // Contas "casca" do mesmo e-mail (sem confirmação, sem papel, sem
+    // identidade e sem histórico de acesso) são sobras de tentativas de
+    // cadastro. Sem a limpeza, a busca do GoTrue pode cair nelas e recusar
+    // o login com "e-mail não confirmado".
+    const cascas = doAlvo.filter((u) => ehContaVazia(u));
+    for (const casca of cascas) {
+        if (opcoes.simular) {
+            linha(`  · (simulação) removeria a conta vazia ${casca.id}`);
+            continue;
+        }
+        await adminApi(chaves.serviceRole, `users/${casca.id}`, { metodo: "DELETE" });
+        linha(`  ✓ conta vazia removida: ${casca.id}`);
+    }
+
+    const alvo = doAlvo.find((u) => !ehContaVazia(u)) ?? doAlvo[0];
     const promovido = await adminApi(chaves.serviceRole, `users/${alvo.id}`, {
       metodo: "PUT",
       corpo: {
@@ -370,6 +384,18 @@ async function reparar(chaves) {
 }
 
 /* ------------------------------------------------------------- duplicados */
+
+/**
+ * true quando a conta é uma "casca": mesmo e-mail, mas sem confirmação de
+ * e-mail, sem papel, sem identidade e sem histórico de acesso.
+ * São sobras de tentativas de cadastro — nunca contas em uso.
+ */
+function ehContaVazia(usuario) {
+    return !usuario?.email_confirmed_at
+        && !(usuario?.app_metadata?.papel)
+        && (usuario?.identities ?? []).length === 0
+        && !usuario?.last_sign_in_at;
+}
 
 async function removerDuplicados(chaves) {
   const usuarios = await listarUsuarios(chaves.serviceRole);
