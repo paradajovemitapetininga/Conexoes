@@ -1,0 +1,127 @@
+# =============================================================================
+# Reparar o acesso administrativo do Conexões Polo 1
+# -----------------------------------------------------------------------------
+# Cria (ou repara) a conta do administrador do painel usando EXCLUSIVAMENTE a
+# API oficial do Supabase — nada de gravar direto em auth.users/auth.identities.
+#
+# O QUE PRECISA EXISTIR (uma vez só):
+#   Settings → Secrets and variables → Actions → New repository secret
+#     • SUPABASE_ACCESS_TOKEN → Supabase → Account Settings → Access Tokens
+#                                (Personal Access Token: permite ler o estado
+#                                 real e usar a Admin API do projeto)
+#
+# DEPOIS:
+#   Copie este arquivo para .github/workflows/ (é de lá que o GitHub Actions
+#   lê os workflows) e dispare pela aba Actions.
+#
+# A senha do administrador é pedida no formulário do disparo e mascarada nos
+# logs. O segredo nunca é gravado em arquivo.
+# =============================================================================
+
+name: Reparar acesso administrativo
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "E-mail do administrador"
+        required: true
+        default: "paradajovemitapetininga@gmail.com"
+      senha:
+        description: "Senha do administrador (mínimo 8 caracteres)"
+        required: true
+        default: ""
+      papel:
+        description: "Papel (administrador | editor | leitor)"
+        required: false
+        default: "administrador"
+      remover_duplicados:
+        description: "Remover contas duplicadas do mesmo e-mail"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  reparar:
+    name: Diagnóstico e reparo da conta administrativa
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Conferir credenciais
+        id: credenciais
+        env:
+          TEM_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          tem_token="$([ -n "$TEM_TOKEN" ] && echo sim || echo nao)"
+          echo "tem_token=$tem_token" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Credenciais"
+            echo ""
+            echo "| Segredo | Estado |"
+            echo "|---|---|"
+            echo "| SUPABASE_ACCESS_TOKEN | $tem_token |"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preparar o Node.js
+        if: ${{ steps.credenciais.outputs.tem_token == 'sim' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Diagnóstico (somente leitura)
+        if: ${{ steps.credenciais.outputs.tem_token == 'sim' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          node scripts/reparar-admin.mjs --diagnostico --email="${{ inputs.email }}" | tee diagnostico.txt
+          {
+            echo "### Diagnóstico"
+            echo ""
+            echo '```'
+            cat diagnostico.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Reparar a conta
+        if: ${{ steps.credenciais.outputs.tem_token == 'sim' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SENHA_ADMIN: ${{ inputs.senha }}
+          EMAIL_ADMIN: ${{ inputs.email }}
+          PAPEL_ADMIN: ${{ inputs.papel }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SENHA_ADMIN" ]; then
+            echo "Informe a senha do administrador no formulário do disparo."
+            exit 1
+          fi
+          echo "::add-mask::$SENHA_ADMIN"
+
+          if [ "${{ inputs.remover_duplicados }}" = "true" ]; then
+            node scripts/reparar-admin.mjs --reparar --remover-duplicados --email="$EMAIL_ADMIN" --papel="$PAPEL_ADMIN" | tee reparo.txt
+          else
+            node scripts/reparar-admin.mjs --reparar --email="$EMAIL_ADMIN" --papel="$PAPEL_ADMIN" | tee reparo.txt
+          fi
+
+          {
+            echo "### Reparo"
+            echo ""
+            echo '```'
+            cat reparo.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Resumo
+        if: always()
+        run: |
+          {
+            echo ""
+            echo "### Painel"
+            echo ""
+            echo "https://conexoes-polo1.vercel.app/admin/"
+          } >> "$GITHUB_STEP_SUMMARY"

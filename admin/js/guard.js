@@ -31,14 +31,27 @@
         return partes[partes.length - 1] || "index.html";
     }
 
-    function redirecionarParaLogin(manterRetorno = true) {
+    /**
+     * Volta para a página de login.
+     * @param {{manterRetorno?:boolean, motivo?:string}} opcoes
+     *   manterRetorno: guarda a página pedida em ?redirect=
+     *   motivo:        motivo do logout ("sessao-expirada", "sem-permissao")
+     */
+    function redirecionarParaLogin({ manterRetorno = true, motivo = "" } = {}) {
         const pagina = paginaAtual();
-        const destino = manterRetorno && pagina !== "index.html"
-            ? `${PAGINA_LOGIN}?redirect=${encodeURIComponent(pagina)}`
-            : PAGINA_LOGIN;
+        const params = new URLSearchParams();
+
+        if (manterRetorno && pagina !== "index.html") {
+            params.set("redirect", pagina);
+        }
+        if (motivo) {
+            params.set("motivo", motivo);
+        }
+
+        const query = params.toString();
 
         // replace: a página protegida não fica no histórico (o botão "voltar" não retorna a ela)
-        window.location.replace(destino);
+        window.location.replace(query ? `${PAGINA_LOGIN}?${query}` : PAGINA_LOGIN);
     }
 
     function domPronto() {
@@ -78,39 +91,79 @@
     }
 
     async function verificarAcesso() {
+        const pagina = paginaAtual();
+
         try {
             // 1. Checagem rápida local: sem sessão salva, nem consulta o servidor.
             const { session } = await authService.getSession();
             if (!session) {
+                diagnostico.registrar("acesso.sem-sessao", { pagina });
                 redirecionarParaLogin();
                 return;
             }
 
             // 2. Validação no servidor: cobre token revogado ou usuário removido.
             const { user, error } = await authService.getUser();
+            let usuario = user;
+
             if (error || !user) {
+                const descricao = authService.descreverErro(error);
+
+                // Falha de rede NÃO encerra a sessão: o token guardado já foi
+                // assinado pelo Supabase, então a navegação continua até a rede
+                // voltar. Só uma recusa do servidor encerra a sessão.
+                if (descricao.rede && session.user) {
+                    diagnostico.registrar("acesso.sem-rede", {
+                        pagina,
+                        status: descricao.status,
+                        codigo: descricao.codigo
+                    });
+                    usuario = session.user;
+                } else {
+                    diagnostico.registrar("acesso.sessao-invalida", {
+                        pagina,
+                        status: descricao.status,
+                        codigo: descricao.codigo
+                    });
+                    await authService.signOut();
+                    redirecionarParaLogin({ motivo: "sessao-expirada" });
+                    return;
+                }
+            }
+
+            // 3. Papel: sem um papel válido o acesso é NEGADO. Estar autenticado
+            // não é o mesmo que ter autorização para usar o painel.
+            const papel = authService.papelDe(usuario);
+            if (!authService.temPapel(papel)) {
+                diagnostico.registrar("acesso.sem-papel", {
+                    pagina,
+                    email: usuario?.email ?? null
+                });
                 await authService.signOut();
-                redirecionarParaLogin();
+                redirecionarParaLogin({ motivo: "sem-permissao" });
                 return;
             }
 
-            // 3. Permissão da página (ex.: administradores.html é só do administrador).
-            const papel = authService.papelDe(user);
-            const pagina = paginaAtual();
+            // 4. Permissão da página (ex.: administradores.html é só do administrador).
             if (!authService.permitido(pagina, papel)) {
-                redirecionarParaLogin(true);
+                diagnostico.registrar("acesso.pagina-sem-permissao", { pagina, papel });
+                redirecionarParaLogin({ manterRetorno: true, motivo: "sem-permissao" });
                 return;
             }
 
-            await preencherCabecalho(user, papel);
+            await preencherCabecalho(usuario, papel);
             ajustarNavegacao(papel);
 
-            // 4. Libera a exibição da página e avisa os scripts das páginas.
-            window.adminSessao = { user, papel, pronto: true };
+            // 5. Libera a exibição da página e avisa os scripts das páginas.
+            window.adminSessao = { user: usuario, papel, pronto: true };
             raiz.removeAttribute("data-auth");
             document.dispatchEvent(new CustomEvent("admin:sessao-pronta", { detail: window.adminSessao }));
         } catch (erro) {
             console.error("[guard] Falha ao verificar a sessão:", erro);
+            diagnostico.registrar("acesso.erro", {
+                pagina,
+                mensagem: String(erro?.message ?? erro)
+            });
             redirecionarParaLogin();
         }
     }
@@ -122,15 +175,22 @@
         botao.addEventListener("click", async (evento) => {
             evento.preventDefault();
             saindo = true;
-            await authService.signOut();
-            redirecionarParaLogin(false);
+
+            const { error } = await authService.signOut();
+            diagnostico.registrar("sessao.saiu", {
+                pagina: paginaAtual(),
+                erro: error?.code ?? null
+            });
+
+            redirecionarParaLogin({ manterRetorno: false });
         });
     }
 
     // Sessão encerrada em outra aba ou expirada sem possibilidade de refresh.
     authService.onAuthChange((evento) => {
         if (evento === "SIGNED_OUT" && !saindo) {
-            redirecionarParaLogin();
+            diagnostico.registrar("sessao.encerrada-em-outra-aba", { pagina: paginaAtual() });
+            redirecionarParaLogin({ motivo: "sessao-expirada" });
         }
     });
 
