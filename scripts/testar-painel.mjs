@@ -309,6 +309,17 @@ async function executar() {
                     navegou ? page.url() : `não navegou (url: ${page.url()})`
                 );
 
+                /* -- 5b. Tela de administradores (Edge Function admin-usuarios) */
+                await page.goto(`${opcoes.base}/admin/administradores.html`, { waitUntil: "domcontentloaded" });
+                await page.waitForTimeout(2500);
+                const telaAdministradores =
+                    page.url().includes("administradores.html") && !page.url().includes("login.html");
+                registrar(
+                    "Administrador abre a tela de Administradores",
+                    telaAdministradores ? "PASS" : "FAIL",
+                    telaAdministradores ? page.url() : `não abriu (url: ${page.url()})`
+                );
+
                 /* -- 6. Logout --------------------------------------------- */
                 await page.goto(`${opcoes.base}/admin/index.html`, { waitUntil: "domcontentloaded" });
                 await page.waitForTimeout(1000);
