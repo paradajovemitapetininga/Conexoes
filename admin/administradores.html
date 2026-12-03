@@ -7,19 +7,15 @@
     <meta name="color-scheme" content="light">
     <meta name="robots" content="noindex, nofollow">
     <meta name="description" content="Gestão dos acessos ao painel administrativo do Conexões Polo 1.">
-    <title>Administradores | Painel administrativo — Conexões Polo 1</title>
+    <title>Acessos | Painel administrativo — Conexões Polo 1</title>
     <link rel="stylesheet" href="css/admin.css">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
 
-    <noscript>
-        <style>html[data-auth="required"] body { visibility: visible; }</style>
-    </noscript>
-
     <!-- Autenticação carregada no <head> para validar a sessão antes de exibir a página -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js" integrity="sha384-UagCvVPT5XXA0Hx+nJYUAGBFseHT9zBgpJMSebsAxl9lciTwbT+39j5VfRjdP5Tp" crossorigin="anonymous"></script>
     <script src="js/config.js"></script>
     <script src="js/supabaseClient.js"></script>
     <script src="js/authService.js"></script>
@@ -56,9 +52,9 @@
                 <li><a class="lateral__link" href="horarios.html">Horários</a></li>
                 <li><a class="lateral__link" href="categorias.html">Categorias</a></li>
                 <li><a class="lateral__link" href="professores.html">Professores</a></li>
-                <li><a class="lateral__link" href="historico.html">Histórico</a></li>
+                <li data-requer-papel="editor"><a class="lateral__link" href="historico.html">Histórico</a></li>
                 <li data-requer-papel="administrador">
-                    <a class="lateral__link" href="administradores.html" aria-current="page">Administradores</a>
+                    <a class="lateral__link" href="administradores.html" aria-current="page">Acessos</a>
                 </li>
             </ul>
         </nav>
@@ -66,7 +62,7 @@
         <main class="conteudo" id="conteudo" tabindex="-1">
             <div class="cabecalho-pagina">
                 <div>
-                    <h1>Administradores</h1>
+                    <h1>Acessos</h1>
                     <p>Quem tem acesso ao painel administrativo e o que cada pessoa pode fazer.</p>
                 </div>
                 <button type="button" class="btn btn--primario" id="novo-administrador">Novo acesso</button>
@@ -146,13 +142,14 @@
                         <label for="campo-administrador-papel">Papel <span class="obrigatorio">obrigatório</span></label>
                         <select id="campo-administrador-papel" name="papel" required
                             aria-describedby="erro-administrador-papel ajuda-papel-administrador">
-                            <option value="leitor">Leitor — só consulta</option>
-                            <option value="editor">Editor — gerencia o catálogo</option>
+                            <option value="">Selecione um perfil</option>
+                            <option value="leitor">Usuário — só consulta</option>
+                            <option value="editor">Operador — gerencia o catálogo</option>
                             <option value="administrador">Administrador — acesso total</option>
                         </select>
                         <p class="erro-campo" id="erro-administrador-papel" role="alert"></p>
                         <p class="ajuda" id="ajuda-papel-administrador">
-                            O editor não pode excluir registros nem abrir esta página.
+                            O Operador não pode excluir registros nem gerenciar acessos.
                         </p>
                     </div>
 

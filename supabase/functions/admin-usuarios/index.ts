@@ -26,7 +26,7 @@
 // Variáveis de ambiente
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY (automáticas)
 //   ADMIN_SETUP_TOKEN  segredo opcional para o cadastro inicial
-//   ALLOWED_ORIGIN     origem autorizada no CORS. Padrão: "*".
+//   ALLOWED_ORIGIN     origem de produção autorizada no CORS. Padrão: domínio público.
 //
 // Deploy: Supabase → Edge Functions → admin-usuarios → Deploy.
 // =============================================================================
@@ -37,9 +37,16 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SETUP_TOKEN = Deno.env.get("ADMIN_SETUP_TOKEN") ?? "";
-const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
+const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN")?.trim()
+  || "https://conexoes-polo1.vercel.app";
+const ORIGENS_PERMITIDAS = new Set([
+  ALLOWED_ORIGIN,
+  "http://localhost:8000",
+  "http://127.0.0.1:8000",
+]);
 
 const PAPEIS = ["administrador", "editor", "leitor"] as const;
+const NIVEIS: Record<string, number> = { leitor: 1, editor: 2, administrador: 3 };
 type Papel = typeof PAPEIS[number];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -47,11 +54,16 @@ const MIN_PASSWORD = 8;
 const MAX_PER_PAGE = 50;
 const BAN_INATIVO = "876000h"; // ~100 anos: desativado até reativar
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+function corsHeaders(req: Request): Record<string, string> {
+  const origem = req.headers.get("Origin") ?? "";
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  if (ORIGENS_PERMITIDAS.has(origem)) headers["Access-Control-Allow-Origin"] = origem;
+  return headers;
+}
 
 class HttpError extends Error {
   constructor(public status: number, message: string, public codigo?: string) {
@@ -59,10 +71,10 @@ class HttpError extends Error {
   }
 }
 
-function json(body: unknown, status = 200): Response {
+function json(req: Request, body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(req), "Content-Type": "application/json" },
   });
 }
 
@@ -76,8 +88,7 @@ function papelDoUsuario(user: User): string {
 }
 
 function exigirPapel(papel: string, minimo: Papel): void {
-  const niveis: Record<string, number> = { leitor: 1, editor: 2, administrador: 3 };
-  if ((niveis[papel] ?? 0) < niveis[minimo]) {
+  if (!PAPEIS.includes(papel as Papel) || (NIVEIS[papel] ?? 0) < NIVEIS[minimo]) {
     throw new HttpError(403, "Você não tem permissão para gerenciar administradores.", "permissao_negada");
   }
 }
@@ -153,7 +164,7 @@ function paraUsuario(user: User) {
     id: user.id,
     nome: (user.user_metadata?.nome as string) ?? "",
     email: user.email ?? "",
-    papel: (user.app_metadata?.papel as string) ?? "leitor",
+    papel: typeof user.app_metadata?.papel === "string" ? user.app_metadata.papel : "",
     status: inativo ? "inativo" : "ativo",
     criado_em: user.created_at,
     ultimo_acesso: user.last_sign_in_at ?? null,
@@ -293,7 +304,9 @@ async function atualizar(params: Record<string, unknown>, caller: User | null) {
   const { data: alvo, error: erroAlvo } = await admin.auth.admin.getUserById(id);
   if (erroAlvo) traduzirErroAuth(erroAlvo);
 
-  const papelAtual = (alvo.user.app_metadata?.papel as string) ?? "leitor";
+  const papelAtual = typeof alvo.user.app_metadata?.papel === "string"
+    ? alvo.user.app_metadata.papel
+    : "";
 
   if (caller && id === caller.id && (dados.status === "inativo" || dados.papel !== "administrador")) {
     throw new HttpError(400, "Você não pode desativar nem rebaixar a sua própria conta.");
@@ -353,19 +366,14 @@ async function excluir(params: Record<string, unknown>, caller: User | null) {
 // ---------------------------------------------------------------------------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: corsHeaders(req) });
   }
   if (req.method !== "POST") {
-    return json({ erro: "Método não permitido." }, 405);
+    return json(req, { erro: "Método não permitido." }, 405);
   }
 
   try {
     const { user, viaSetup } = await requireCaller(req);
-
-    if (!viaSetup) {
-      exigirPapel(papelDoUsuario(user!), "administrador");
-    }
-
     let corpo: Record<string, unknown>;
     try {
       corpo = await req.json();
@@ -374,24 +382,30 @@ Deno.serve(async (req) => {
     }
 
     const { acao, ...params } = corpo;
+    if (viaSetup && acao !== "criar") {
+      throw new HttpError(403, "O segredo de bootstrap só pode criar o primeiro administrador.", "bootstrap_acao_invalida");
+    }
+    if (!viaSetup) {
+      exigirPapel(papelDoUsuario(user!), "administrador");
+    }
 
     switch (acao) {
       case "listar":
-        return json({ ok: true, dados: await listar(params) });
+        return json(req, { ok: true, dados: await listar(params) });
       case "criar":
-        return json({ ok: true, dados: await criar(params, viaSetup, user) }, 201);
+        return json(req, { ok: true, dados: await criar(params, viaSetup, user) }, 201);
       case "atualizar":
-        return json({ ok: true, dados: await atualizar(params, user) });
+        return json(req, { ok: true, dados: await atualizar(params, user) });
       case "excluir":
-        return json({ ok: true, dados: await excluir(params, user) });
+        return json(req, { ok: true, dados: await excluir(params, user) });
       default:
         throw new HttpError(400, "Operação inválida.");
     }
   } catch (error) {
     if (error instanceof HttpError) {
-      return json({ erro: error.message, codigo: error.codigo ?? null }, error.status);
+      return json(req, { erro: error.message, codigo: error.codigo ?? null }, error.status);
     }
     console.error("[admin-usuarios] erro inesperado:", error);
-    return json({ erro: "Erro interno.", codigo: null }, 500);
+    return json(req, { erro: "Erro interno.", codigo: null }, 500);
   }
 });

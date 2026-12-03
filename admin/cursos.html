@@ -14,12 +14,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
 
-    <noscript>
-        <style>html[data-auth="required"] body { visibility: visible; }</style>
-    </noscript>
-
     <!-- Autenticação carregada no <head> para validar a sessão antes de exibir a página -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js" integrity="sha384-UagCvVPT5XXA0Hx+nJYUAGBFseHT9zBgpJMSebsAxl9lciTwbT+39j5VfRjdP5Tp" crossorigin="anonymous"></script>
     <script src="js/config.js"></script>
     <script src="js/supabaseClient.js"></script>
     <script src="js/authService.js"></script>
@@ -56,8 +52,8 @@
                 <li><a class="lateral__link" href="horarios.html">Horários</a></li>
                 <li><a class="lateral__link" href="categorias.html">Categorias</a></li>
                 <li><a class="lateral__link" href="professores.html">Professores</a></li>
-                <li><a class="lateral__link" href="historico.html">Histórico</a></li>
-                <li data-requer-papel="administrador"><a class="lateral__link" href="administradores.html">Administradores</a></li>
+                <li data-requer-papel="editor"><a class="lateral__link" href="historico.html">Histórico</a></li>
+                <li data-requer-papel="administrador"><a class="lateral__link" href="administradores.html">Acessos</a></li>
             </ul>
         </nav>
 

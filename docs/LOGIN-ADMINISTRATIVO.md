@@ -3,6 +3,12 @@
 **Projeto:** Conexões – Polo 1 · **Painel:** <https://conexoes-polo1.vercel.app/admin/>
 **Supabase do painel:** `cuameefomltdijuygzoy`
 
+> **Status desta branch:** este documento preserva um histórico de correções e
+> testes feitos em uma versão anterior. A branch `fix/login-perfis-hardening`
+> contém mudanças adicionais ainda não publicadas; os resultados de produção
+> descritos abaixo não comprovam essas mudanças. Consulte
+> `docs/STATUS-IMPLEMENTACAO-LOGIN.md` para o estado verificado desta branch.
+
 Este documento registra a causa do erro **"E-mail ou senha inválidos."** no painel
 administrativo, o que foi feito para resolver e como repetir o procedimento.
 

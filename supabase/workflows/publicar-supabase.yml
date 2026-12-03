@@ -100,6 +100,7 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
+          supabase secrets set --remote="$PROJECT_REF" "ALLOWED_ORIGIN=https://conexoes-polo1.vercel.app"
           # admin-ops: Verify JWT LIGADO (sempre exige sessao de administrador).
           # admin-usuarios: Verify JWT DESLIGADO - o caminho de bootstrap (criar o
           # primeiro administrador) chama a funcao sem JWT, so com o
@@ -111,6 +112,7 @@ jobs:
           {
             echo "### Edge Functions"
             echo ""
+            echo "ALLOWED_ORIGIN configurada para https://conexoes-polo1.vercel.app; localhost:8000 e 127.0.0.1:8000 são permitidos para testes locais."
             echo "admin-ops publicada (Verify JWT ligado) e admin-usuarios publicada (Verify JWT desligado - a funcao se autoriza)."
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -133,38 +135,57 @@ jobs:
             exit 1
           fi
 
+          publishable_key="$(sed -n 's/^const SUPABASE_ANON_KEY = "\([^"]*\)";$/\1/p' admin/js/config.js)"
+          if [ -z "$publishable_key" ]; then
+            echo "Não foi possível ler a chave publishable pública de admin/js/config.js."
+            exit 1
+          fi
+
           token="$(openssl rand -hex 24)"
           echo "::add-mask::$token"
 
+          bootstrap_ativo=0
+          limpar_bootstrap() {
+            codigo_saida=$?
+            trap - EXIT
+            if [ "$bootstrap_ativo" -eq 1 ]; then
+              echo "→ Removendo o segredo temporário de bootstrap..."
+              if supabase secrets delete --remote="$PROJECT_REF" ADMIN_SETUP_TOKEN --yes; then
+                bootstrap_ativo=0
+              else
+                echo "Falha ao remover ADMIN_SETUP_TOKEN; verifique e remova manualmente no Supabase." >&2
+                codigo_saida=1
+              fi
+            fi
+            exit "$codigo_saida"
+          }
+          trap limpar_bootstrap EXIT
+
           echo "→ Definindo o segredo temporário de bootstrap..."
+          bootstrap_ativo=1
           supabase secrets set --remote="$PROJECT_REF" "ADMIN_SETUP_TOKEN=$token"
 
           echo "→ Criando o administrador..."
-          http_code="$(curl -sS -o resposta.json -w '%{http_code}' -X POST \
+          export NOME_ADMIN EMAIL_ADMIN SENHA_ADMIN
+          http_code="$(python3 -c 'import json,os; print(json.dumps({"acao":"criar","nome":os.environ["NOME_ADMIN"],"email":os.environ["EMAIL_ADMIN"],"senha":os.environ["SENHA_ADMIN"],"papel":"administrador","status":"ativo"}))' \
+            | curl -sS -o resposta.json -w '%{http_code}' -X POST \
             "https://${PROJECT_REF}.supabase.co/functions/v1/admin-usuarios" \
             -H "x-admin-setup-token: ${token}" \
+            -H "apikey: ${publishable_key}" \
             -H "Content-Type: application/json" \
-            -d "$(python3 - "$NOME_ADMIN" "$EMAIL_ADMIN" "$SENHA_ADMIN" <<'PY'
-          import json,sys
-          print(json.dumps({"acao":"criar","nome":sys.argv[1],"email":sys.argv[2],
-                            "senha":sys.argv[3],"papel":"administrador","status":"ativo"}))
-          PY
-          )")"
+            --data-binary @- )"
 
           echo "→ Removendo o segredo de bootstrap..."
-          supabase secrets delete --remote="$PROJECT_REF" ADMIN_SETUP_TOKEN --yes || true
+          supabase secrets delete --remote="$PROJECT_REF" ADMIN_SETUP_TOKEN --yes
+          bootstrap_ativo=0
+          trap - EXIT
 
           echo ""
-          echo "Resposta da API (HTTP $http_code):"
-          cat resposta.json; echo
+          echo "Resposta recebida da API (HTTP $http_code; corpo omitido dos logs)."
           {
             echo "### Primeiro administrador"
             echo ""
             echo "HTTP $http_code"
-            echo ""
-            echo '```'
-            cat resposta.json
-            echo '```'
             echo ""
             echo "O segredo ADMIN_SETUP_TOKEN já foi removido: o caminho de bootstrap está fechado."
           } >> "$GITHUB_STEP_SUMMARY"

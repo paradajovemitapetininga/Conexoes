@@ -21,12 +21,6 @@
     const TAMANHO_MINIMO_SENHA = 8;
     const PADRAO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    const ROTULOS_PAPEL = {
-        administrador: "Administrador",
-        editor: "Editor",
-        leitor: "Leitor"
-    };
-
     const ROTULOS_STATUS = {
         ativo: "Ativo",
         inativo: "Inativo"
@@ -104,7 +98,7 @@
             valido = false;
         }
 
-        if (!ROTULOS_PAPEL[elementos.campoPapel.value]) {
+        if (!authService.temPapel(elementos.campoPapel.value)) {
             ui.mostrarErroNoCampo(elementos.campoPapel, "Selecione um papel.");
             valido = false;
         }
@@ -155,7 +149,7 @@
         const nome = usuario.nome || usuario.email || "—";
         const mesmoUsuario = usuario.id === estado.usuarioAtualId;
 
-        const papel = ROTULOS_PAPEL[usuario.papel] || usuario.papel || "—";
+        const papel = authService.ROTULOS_PAPEL[usuario.papel] || "Sem perfil";
         const status = ROTULOS_STATUS[usuario.status] || usuario.status || "—";
 
         const botaoSituacao = usuario.status === "inativo"
@@ -237,7 +231,7 @@
             elementos.botaoSalvar.textContent = "Salvar alterações";
             elementos.campoNome.value = usuario.nome ?? "";
             elementos.campoEmail.value = usuario.email ?? "";
-            elementos.campoPapel.value = ROTULOS_PAPEL[usuario.papel] ? usuario.papel : "leitor";
+            elementos.campoPapel.value = authService.temPapel(usuario.papel) ? usuario.papel : "";
             elementos.campoStatus.value = ROTULOS_STATUS[usuario.status] ? usuario.status : "ativo";
             elementos.campoSenha.placeholder = "Deixe em branco para manter a senha atual";
             elementos.ajudaSenha.textContent = "Preencha apenas para definir uma nova senha (mínimo de 8 caracteres).";

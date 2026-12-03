@@ -105,20 +105,21 @@ O código real do erro do Supabase Auth (`invalid_credentials`,
 
 O papel vem de `user.app_metadata.papel` (gravado **só pelo servidor**):
 
-| Papel | Pode |
-| --- | --- |
-| `administrador` | tudo: gerenciar o catálogo, **excluir** registros e abrir `administradores.html` |
-| `editor` | gerenciar cursos, horários, categorias e professores; **não** exclui e **não** abre `administradores.html` |
-| `leitor` | somente leitura (consulta as listas e o painel, sem botões de escrita) |
+| Chave em `app_metadata.papel` | Rótulo na tela | Acesso |
+| --- | --- | --- |
+| `administrador` | Administrador | Catálogo, exclusões, indicadores, histórico e `administradores.html` (Acessos) |
+| `editor` | Operador | Criar/editar/arquivar/reativar catálogo, indicadores e `historico.html`; sem exclusões nem Acessos |
+| `leitor` | Usuário | Consulta das listas; sem ações, indicadores, histórico nem Acessos |
 
 O `guard.js` cuida disso:
 
-- sem sessão válida → `login.html`;
-- **sem papel válido** → `login.html?motivo=sem-permissao` (a sessão é encerrada:
-  estar autenticado não é o mesmo que ter autorização);
-- papel insuficiente para a página → `login.html?redirect=<página>` (e o login
-  devolve a pessoa ao painel inicial quando ela não pode abrir a página pedida);
-- sessão encerrada em outra aba → volta para o login;
+- sem sessão salva → `login.html?redirect=<página>` sem consultar a rede;
+- **sem papel válido** em `app_metadata` → encerra a sessão local e vai a
+  `login.html?motivo=sem-permissao`;
+- papel insuficiente para a página → vai ao login com `motivo=sem-permissao`;
+  o destino pós-login é validado de novo e, se não permitido, cai em `index.html`;
+- falha de rede na validação → mantém a navegação com o usuário da sessão local;
+- sessão encerrada em outra aba → volta ao login com aviso;
 - o `<body>` fica invisível (`html[data-auth="required"]`) até a sessão ser
   validada, para não piscar conteúdo protegido.
 

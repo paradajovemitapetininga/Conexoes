@@ -22,14 +22,14 @@ Endereço: `https://conexoes-polo1.vercel.app/admin/`
 
 ## 2. O que cada papel pode fazer
 
-| | Administrador | Editor | Leitor |
+| | Administrador | Operador | Usuário |
 |---|---|---|---|
 | Ver o painel e as listas | sim | sim | sim |
 | Criar e editar cursos, horários, categorias e professores | sim | sim | não |
 | Arquivar e reativar registros | sim | sim | não |
 | **Excluir** definitivamente um registro | sim | **não** | não |
 | Ver o histórico de alterações | sim | sim | não |
-| Cadastrar e gerenciar administradores | sim | **não** | não |
+| Cadastrar e gerenciar acessos | sim | **não** | não |
 
 As permissões são aplicadas **no servidor** (banco de dados e Edge Functions),
 não apenas na interface. Se alguém tentar contornar a tela, a operação é
@@ -134,7 +134,7 @@ Regras que o servidor aplica:
 
 ## 7. Histórico de alterações
 
-Tela: **Histórico** (`/admin/historico.html`).
+Tela: **Histórico** (`/admin/historico.html`) — disponível para Administrador e Operador.
 
 Cada operação bem-sucedida fica registrada com:
 
@@ -154,8 +154,7 @@ Operações que **falharam** não entram no histórico.
 
 ## 8. Administradores
 
-Tela: **Administradores** (`/admin/administradores.html`) — só para
-administradores.
+Tela: **Acessos** (`/admin/administradores.html`) — só para Administradores.
 
 Permite cadastrar, editar, desativar, reativar e excluir acessos.
 
@@ -183,7 +182,7 @@ O site público lê exatamente os mesmos registros que o painel escreve.
 ## 10. Perguntas frequentes
 
 **Esqueci minha senha.**
-Peça a outro administrador para redefinir em **Administradores → editar →
+Peça a outro administrador para redefinir em **Acessos → editar →
 senha**. Se não houver outro administrador, o procedimento de recuperação está
 em `docs/INSTALACAO.md`.
 

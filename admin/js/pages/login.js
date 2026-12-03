@@ -1,55 +1,37 @@
 /*
  * Página de login do painel (admin/login.html).
- *
- * Depois de entrar, redireciona para a página pedida (parâmetro ?redirect=),
- * desde que a página exista no painel e seja permitida para o papel do
- * usuário. Qualquer outro destino leva ao painel inicial.
+ * O redirect só aceita páginas conhecidas e autorizadas para o papel atual.
  */
 (function paginaLogin() {
     "use strict";
 
     const PAGINA_PADRAO = "index.html";
-    const PAGINAS_CONHECIDAS = [
-        "index.html",
-        "cursos.html",
-        "horarios.html",
-        "categorias.html",
-        "professores.html",
-        "historico.html",
-        "administradores.html"
-    ];
-
+    const PAGINAS_CONHECIDAS = Object.freeze([
+        "index.html", "cursos.html", "horarios.html", "categorias.html",
+        "professores.html", "historico.html", "administradores.html"
+    ]);
     const PADRAO_SEGURANCA = /^[a-z0-9-]+\.html$/;
     const PADRAO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     const ERRO_GENERICO = "E-mail ou senha inválidos.";
     const ERRO_INESPERADO = "Não foi possível entrar agora. Tente novamente em instantes.";
-    const ERRO_NAO_CONFIRMADO = "Seu e-mail ainda não foi confirmado. Confira a caixa de entrada ou peça um novo link de confirmação.";
+    const ERRO_NAO_CONFIRMADO = "Seu e-mail ainda não foi confirmado. Confira a caixa de entrada.";
     const ERRO_REDE = "Não foi possível falar com o servidor de autenticação. Verifique a conexão e tente novamente.";
+    const ERRO_SEM_PERMISSAO = "Seu acesso ainda não foi liberado. Fale com a coordenação.";
 
     const formulario = document.getElementById("form-login");
     const campoEmail = document.getElementById("campo-email");
     const campoSenha = document.getElementById("campo-senha");
     const botaoEntrar = document.getElementById("entrar");
     const feedbackErro = document.getElementById("login-erro");
+    let enviando = false;
 
-    /** Devolve a página de destino, validando nome e permissão do papel. */
     function resolverDestino(papel) {
-        const pedido = new URLSearchParams(window.location.search).get("redirect");
-
-        if (!pedido || !PADRAO_SEGURANCA.test(pedido) || pedido === "login.html") {
-            return PAGINA_PADRAO;
-        }
-
-        if (!PAGINAS_CONHECIDAS.includes(pedido)) {
-            return PAGINA_PADRAO;
-        }
-
-        // A página existe, mas o papel do usuário não pode abrir: vai para o painel.
-        if (!authService.permitido(pedido, papel)) {
-            return PAGINA_PADRAO;
-        }
-
+        const params = new URLSearchParams(window.location.search);
+        const pedido = params.get("redirect");
+        if (!pedido || !PADRAO_SEGURANCA.test(pedido) || pedido === "login.html") return PAGINA_PADRAO;
+        if (!PAGINAS_CONHECIDAS.includes(pedido)) return PAGINA_PADRAO;
+        if (!authService.permitido(pedido, papel)) return PAGINA_PADRAO;
         return pedido;
     }
 
@@ -57,84 +39,104 @@
         window.location.replace(resolverDestino(papel));
     }
 
-    /**
-     * Traduz o erro do Supabase Auth em uma mensagem de tela.
-     *
-     * Cada causa tem uma mensagem própria: antes, qualquer erro 400 virava
-     * "E-mail ou senha inválidos." — inclusive "e-mail não confirmado" e
-     * "usuário não encontrado", que são problemas diferentes do que a
-     * mensagem sugeria.
-     *
-     * @param {{status?:number, code?:string, message?:string}|null} error
-     * @returns {string}
-     */
     function mensagemParaErro(error) {
-        const { status, codigo, rede } = authService.descreverErro(error);
-
+        const { codigo, rede } = authService.descreverErro(error);
         if (codigo === "email_not_confirmed") return ERRO_NAO_CONFIRMADO;
         if (rede) return ERRO_REDE;
-
-        // 400 / invalid_credentials: credencial errada OU e-mail inexistente.
-        // A mensagem é genérica de propósito: não revela se o e-mail existe.
-        if (codigo === "invalid_credentials" || codigo === "user_not_found" || status === 400) {
-            return ERRO_GENERICO;
-        }
-
+        if (codigo === "invalid_credentials" || codigo === "user_not_found") return ERRO_GENERICO;
         return ERRO_INESPERADO;
     }
 
-    /** Mostra a mensagem correspondente ao motivo pelo qual o painel devolveu o usuário. */
     function mostrarMotivo() {
         const motivo = new URLSearchParams(window.location.search).get("motivo");
-        if (!motivo) return;
-
         if (motivo === "sem-permissao") {
-            ui.mostrarFeedback(
-                feedbackErro,
-                "erro",
-                "Seu acesso não tem permissão para o painel administrativo. Fale com o administrador."
-            );
-            return;
-        }
-
-        if (motivo === "sessao-expirada") {
-            ui.mostrarFeedback(
-                feedbackErro,
-                "info",
-                "Sua sessão expirou. Entre novamente para continuar."
-            );
+            ui.mostrarFeedback(feedbackErro, "erro", ERRO_SEM_PERMISSAO);
+        } else if (motivo === "sessao-expirada") {
+            ui.mostrarFeedback(feedbackErro, "info", "Sua sessão expirou. Entre novamente para continuar.");
         }
     }
 
-    /** Se já existe sessão válida, entra direto no painel. */
+    /** Reusa uma sessão salva; se a rede cair, não descarta o JWT local. */
     async function verificarSessaoExistente() {
-        const { session } = await authService.getSession();
-        if (!session) return;
-
-        const { user } = await authService.getUser();
-        if (!user) return;
-
-        const papel = authService.papelDe(user);
-        if (!authService.temPapel(papel)) {
-            await authService.signOut();
-            ui.mostrarFeedback(
-                feedbackErro,
-                "erro",
-                "Seu acesso não tem permissão para o painel administrativo. Fale com o administrador."
-            );
+        let resultadoSessao;
+        try {
+            resultadoSessao = await authService.getSession();
+        } catch (erro) {
+            const descricao = authService.descreverErro(erro);
+            diagnostico.registrar("login.erro", {
+                codigo: descricao.codigo,
+                status: descricao.status,
+                rede: descricao.rede,
+                papel: ""
+            });
             return;
         }
 
+        const session = resultadoSessao?.session;
+        if (!session) return;
+
+        let usuario = null;
+        let erroValidacao = resultadoSessao.error;
+        try {
+            const validacao = await authService.getUser();
+            usuario = validacao.user;
+            erroValidacao = validacao.error;
+        } catch (erro) {
+            erroValidacao = erro;
+        }
+
+        if (erroValidacao || !usuario) {
+            const descricao = authService.descreverErro(erroValidacao);
+            if (descricao.rede && session.user) {
+                usuario = session.user;
+                const papelLocal = authService.papelDe(usuario);
+                diagnostico.registrar("acesso.sem-rede", {
+                    pagina: "login.html",
+                    codigo: descricao.codigo,
+                    status: descricao.status,
+                    rede: true,
+                    papel: papelLocal
+                });
+            } else if (erroValidacao && [400, 401, 403].includes(descricao.status)) {
+                await authService.signOut();
+                diagnostico.registrar("acesso.sessao-invalida", {
+                    pagina: "login.html",
+                    codigo: descricao.codigo,
+                    status: descricao.status,
+                    papel: ""
+                });
+                return;
+            } else if (session.user) {
+                // Erros transitórios/inesperados não são uma recusa explícita.
+                usuario = session.user;
+                diagnostico.registrar("acesso.erro", {
+                    pagina: "login.html",
+                    codigo: descricao.codigo,
+                    status: descricao.status,
+                    papel: authService.papelDe(usuario)
+                });
+            }
+        }
+
+        if (!usuario) return;
+        const papel = authService.papelDe(usuario);
+        if (!authService.temPapel(papel)) {
+            diagnostico.registrar("login.sem-papel", { papel });
+            await authService.signOut();
+            ui.mostrarFeedback(feedbackErro, "erro", ERRO_SEM_PERMISSAO);
+            return;
+        }
+
+        diagnostico.registrar("login.ok", { papel });
         irParaPainel(papel);
     }
 
     function validarCampos() {
         let valido = true;
-
         ui.limparErroNoCampo(campoEmail);
         ui.limparErroNoCampo(campoSenha);
 
-        const email = campoEmail.value.trim();
+        const email = campoEmail.value.trim().toLowerCase();
         if (!email) {
             ui.mostrarErroNoCampo(campoEmail, "Informe o e-mail.");
             valido = false;
@@ -142,40 +144,32 @@
             ui.mostrarErroNoCampo(campoEmail, "Informe um e-mail válido.");
             valido = false;
         }
-
         if (!campoSenha.value) {
             ui.mostrarErroNoCampo(campoSenha, "Informe a senha.");
             valido = false;
         }
-
-        if (!valido) {
-            formulario.querySelector("[aria-invalid='true']")?.focus();
-        }
-
+        if (!valido) formulario.querySelector("[aria-invalid='true']")?.focus();
         return valido;
     }
 
     formulario.addEventListener("submit", async (evento) => {
         evento.preventDefault();
+        if (enviando) return;
         ui.limparFeedback(feedbackErro);
-
         if (!validarCampos()) return;
 
+        enviando = true;
         ui.definirCarregando(botaoEntrar, true, "Entrando...");
-
         try {
-            const { user, error } = await authService.signIn(campoEmail.value.trim(), campoSenha.value);
-
+            const { user, error } = await authService.signIn(campoEmail.value.trim().toLowerCase(), campoSenha.value);
             if (error || !user) {
                 const descricao = authService.descreverErro(error);
-
-                // Registro sem a senha: só o código e o status do erro.
                 diagnostico.registrar("login.falha", {
                     codigo: descricao.codigo,
                     status: descricao.status,
-                    email: campoEmail.value.trim()
+                    rede: descricao.rede,
+                    papel: ""
                 });
-
                 ui.mostrarFeedback(feedbackErro, "erro", mensagemParaErro(error));
                 campoSenha.value = "";
                 campoSenha.focus();
@@ -183,36 +177,38 @@
             }
 
             const papel = authService.papelDe(user);
-
-            // Autenticado sem papel: encerra a sessão e explica o motivo.
             if (!authService.temPapel(papel)) {
-                diagnostico.registrar("login.sem-papel", { email: user.email });
+                diagnostico.registrar("login.sem-papel", { papel });
                 await authService.signOut();
-                ui.mostrarFeedback(
-                    feedbackErro,
-                    "erro",
-                    "Seu acesso não tem permissão para o painel administrativo. Fale com o administrador."
-                );
+                ui.mostrarFeedback(feedbackErro, "erro", ERRO_SEM_PERMISSAO);
                 return;
             }
 
-            diagnostico.registrar("login.ok", { email: user.email, papel });
-
+            diagnostico.registrar("login.ok", { papel });
             irParaPainel(papel);
         } catch (falha) {
-            console.error("[login] Erro inesperado:", falha);
+            const descricao = authService.descreverErro(falha);
             diagnostico.registrar("login.erro", {
-                mensagem: String(falha?.message ?? falha)
+                codigo: descricao.codigo,
+                status: descricao.status,
+                rede: descricao.rede,
+                papel: ""
             });
-            ui.mostrarFeedback(feedbackErro, "erro", ERRO_INESPERADO);
+            ui.mostrarFeedback(feedbackErro, "erro", descricao.rede ? ERRO_REDE : ERRO_INESPERADO);
         } finally {
+            enviando = false;
             ui.definirCarregando(botaoEntrar, false);
         }
     });
 
     mostrarMotivo();
-
     verificarSessaoExistente().catch((falha) => {
-        console.error("[login] Falha ao verificar sessão existente:", falha);
+        const descricao = authService.descreverErro(falha);
+        diagnostico.registrar("login.erro", {
+            codigo: descricao.codigo,
+            status: descricao.status,
+            rede: descricao.rede,
+            papel: ""
+        });
     });
 })();

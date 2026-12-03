@@ -27,7 +27,7 @@
 set -euo pipefail
 
 PROJECT_REF="cuameefomltdijuygzoy"
-RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$RAIZ"
 
 # --- Localiza o Supabase CLI -----------------------------------------------
@@ -77,6 +77,9 @@ fi
 
 # --- 2. Publicação das funções -------------------------------------------
 echo ""
+echo "→ Configurando ALLOWED_ORIGIN..."
+"$CLI" secrets set "ALLOWED_ORIGIN=https://conexoes-polo1.vercel.app"
+
 echo "→ Publicando a Edge Function admin-ops (verify_jwt ligado)..."
 "$CLI" functions deploy admin-ops --use-api
 

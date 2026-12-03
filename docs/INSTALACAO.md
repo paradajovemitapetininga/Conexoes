@@ -28,7 +28,7 @@ Na pasta `scripts/` há quatro executáveis que automatizam os passos 1, 2, 3 e 
 | Script | O que faz | Precisa de |
 |--------|-----------|------------|
 | `scripts/aplicar-migrations.mjs` | Aplica as 4 migrations direto no Postgres e registra cada versão | senha do banco |
-| `scripts/publicar-edge-functions.sh` | Publica `admin-ops` e `admin-usuarios` (verify_jwt ligado) | PAT do Supabase |
+| `scripts/publicar-edge-functions.sh` | Publica `admin-ops` (Verify JWT ligado) e `admin-usuarios` (desligado, com autorização própria) | PAT do Supabase |
 | `scripts/criar-primeiro-admin.sh` | Cria o primeiro administrador pelo caminho de bootstrap | segredo `ADMIN_SETUP_TOKEN` |
 | `scripts/ativar-userway.mjs` | Grava o código da conta UserWay no `site-config.js` | Account ID do UserWay |
 
@@ -193,14 +193,18 @@ O que ela faz, em ordem, a cada alteração:
 > própria: ou o segredo de bootstrap confere, ou exige um JWT válido de
 > `administrador`.
 
-### 3.3 Variáveis de ambiente (opcionais)
+### 3.3 Variáveis de ambiente
 
 Em **Supabase → Edge Functions → (cada função) → Settings → Secrets**:
 
 | Variável | Para que serve | Padrão |
 |----------|----------------|--------|
-| `ALLOWED_ORIGIN` | Restringe o CORS a um domínio (ex.: `https://conexoes-polo1.vercel.app`) | `*` |
+| `ALLOWED_ORIGIN` | Origem do site permitida no CORS | `https://conexoes-polo1.vercel.app` |
 | `ADMIN_SETUP_TOKEN` | Segredo do cadastro inicial (apenas `admin-usuarios`) | ausente |
+
+As duas funções também permitem `http://localhost:8000` e
+`http://127.0.0.1:8000` para testes locais. Nenhuma usa CORS `*`; CORS não
+substitui as verificações de sessão, perfil nem RLS.
 
 > `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` já existem
 > nativamente em toda Edge Function do Supabase. **A service role key nunca
@@ -220,44 +224,36 @@ administrador (quando ainda não existe nenhum), use o segredo de bootstrap.
 2. Em **Supabase → Edge Functions → admin-usuarios → Secrets**, adicione:
    - nome: `ADMIN_SETUP_TOKEN`
    - valor: o segredo gerado
-3. Crie o administrador:
-   ```bash
-   curl -X POST 'https://cuameefomltdijuygzoy.supabase.co/functions/v1/admin-usuarios' \
-     -H 'x-admin-setup-token: COLE_AQUI_O_SEGREDO' \
-     -H 'Content-Type: application/json' \
-     -d '{
-           "acao": "criar",
-           "nome": "Coordenação do Polo 1",
-           "email": "coordenacao@exemplo.gov.br",
-           "senha": "uma-senha-forte-aqui",
-           "papel": "administrador",
-           "status": "ativo"
-         }'
-   ```
-   A resposta traz `{"ok": true, "dados": {...}}`.
-
-   Ou, pelo script (mesma chamada, com mensagens de erro mais claras):
+3. Crie o administrador pelo script, que usa a Edge Function e a chave
+   publishable pública definida no painel:
    ```bash
    export ADMIN_SETUP_TOKEN='o-segredo-configurado-na-edge-function'
+   export SUPABASE_PUBLISHABLE_KEY='sb_publishable_...'
    export NOME_ADMIN='Coordenação do Polo 1'
    export EMAIL_ADMIN='coordenacao@instituicao.gov.br'
    export SENHA_ADMIN='uma-senha-forte-aqui'
    bash scripts/criar-primeiro-admin.sh
    ```
+   Não use `SUPABASE_ACCESS_TOKEN` no cabeçalho `apikey`: ele é um PAT da
+   Management API, não uma chave cliente do projeto. Não crie usuários com SQL.
 4. **Passo 4 — remova o segredo.** Em *Edge Secrets*, apague
    `ADMIN_SETUP_TOKEN`. Sem ele, o caminho de bootstrap é fechado: a partir
    daí, só um administrador autenticado cria outros.
 
 ### Papéis
 
-| Papel | Pode |
-|-------|------|
-| `administrador` | Tudo: conteúdo do catálogo **e** cadastro de administradores. |
-| `editor` | Gerenciar cursos, horários, categorias e professores. **Não** exclui registros e **não** vê a tela de administradores. |
-| `leitor` | Apenas consultar. |
+| Chave interna | Rótulo de tela | Pode |
+|--------------|----------------|------|
+| `administrador` | Administrador | Tudo: conteúdo do catálogo **e** gestão de acessos. |
+| `editor` | Operador | Gerenciar cursos, horários, categorias e professores. **Não** exclui registros e **não** vê Acessos. |
+| `leitor` | Usuário | Apenas consultar listas. |
 
-O papel fica em `app_metadata` do usuário, que só o servidor altera — o
-usuário não consegue se promover a administrador pelo navegador.
+Os rótulos na tela são **Administrador**, **Operador** (`editor`) e **Usuário** (`leitor`).
+As chaves internas não devem ser renomeadas: são usadas pelo JWT, RLS e Edge Functions.
+O papel fica em `app_metadata`, que só o servidor altera; `user_metadata` não é
+fonte de autorização. Como `papel_atual()` lê o JWT, uma mudança de papel passa
+a valer no banco quando o token renovar (até cerca de uma hora); as Edge
+Functions consultam o papel atual com `auth.getUser`.
 
 ---
 
@@ -266,20 +262,15 @@ usuário não consegue se promover a administrador pelo navegador.
 1. Conecte o repositório GitHub em **vercel.com → Add New → Project**.
 2. **Framework Preset:** Other · **Build Command:** (vazio) · **Output Directory:** `.`
    O projeto é HTML/CSS/JS puro: não há build.
-3. O `vercel.json` já está pronto:
-   ```json
-   { "rewrites": [
-       { "source": "/cursos/:slug", "destination": "/curso.html?c=:slug" },
-       { "source": "/admin", "destination": "/admin/index.html" },
-       { "source": "/admin/", "destination": "/admin/index.html" },
-       { "source": "/admin/login", "destination": "/admin/login.html" }
-   ]}
-   ```
+3. O `vercel.json` mantém os rewrites do catálogo e do painel e aplica
+   `Cache-Control: no-store`, CSP e cabeçalhos anti-frame/nosniff/referrer
+   somente em `/admin/*`.
 4. **Variáveis de ambiente na Vercel:** nenhuma é obrigatória.
    - A URL e a *publishable key* do Supabase são públicas e ficam em
      `assets/js/site-config.js` (site) e `admin/js/config.js` (painel).
-   - Se quiser, defina `ALLOWED_ORIGIN` também como Secret da Edge Function
-     (passo 3.3) para restringir o CORS ao domínio de produção.
+   - Os cabeçalhos de segurança definidos no `vercel.json` aplicam-se somente
+     a `/admin/*`; a política CSP permite os recursos necessários do painel e
+     não altera o site público.
 5. Publique. Endereços finais esperados:
    - site: `https://conexoes-polo1.vercel.app/`
    - painel: `https://conexoes-polo1.vercel.app/admin/`

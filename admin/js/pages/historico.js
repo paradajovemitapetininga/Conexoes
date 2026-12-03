@@ -132,7 +132,8 @@
             paginador.render({ pagina: 1, porPagina: POR_PAGINA, total: 0 });
 
             if (api.ehPermissaoNegada(falha)) {
-                mensagemNaTabela("O histórico de alterações está disponível para administradores e editores.");
+                const perfis = `${authService.ROTULOS_PAPEL_PLURAL.administrador} e ${authService.ROTULOS_PAPEL_PLURAL.editor}`;
+                mensagemNaTabela(`O histórico de alterações está disponível para ${perfis}.`);
                 return;
             }
 
