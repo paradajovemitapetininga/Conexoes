@@ -18,11 +18,48 @@ A conta existia, estava com e-mail confirmado, com uma identidade do provedor
 "email" e com `app_metadata.papel = "administrador"` — **mas a senha nunca era
 aceita**.
 
+Havia **dois defeitos independentes** somados: o painel **não enviava a senha**
+para o Supabase e, além disso, a conta do administrador **não existia** no
+projeto que o painel usa. Corrigir apenas um dos dois não resolveria.
+
 ---
 
 ## 2. A causa real
 
-**A conta administrativa não existia no projeto Supabase que o painel usa.**
+Eram **dois defeitos independentes** no caminho do login. Um deles produzia
+exatamente a mensagem vista; o outro teria bloqueado o acesso mesmo depois que
+o primeiro fosse corrigido.
+
+### 2.1 A senha nunca era enviada ao Supabase
+
+`admin/js/authService.js` chamava:
+
+```js
+const { data, error } = await auth().signInWithPassword({ email, senha });
+```
+
+A API `signInWithPassword` do `supabase-js` espera a chave **`password`**. Com a
+chave `senha`, o SDK monta o corpo da requisição **sem o campo `password`** e
+envia apenas o e-mail:
+
+```
+POST https://cuameefomltdijuygzoy.supabase.co/auth/v1/token?grant_type=password
+{"email":"paradajovemitapetininga@gmail.com","gotrue_meta_security":{}}
+```
+
+O GoTrue responde **HTTP 400 `invalid_credentials`** — a mesma resposta de
+"senha errada" — e o painel traduzia isso para "E-mail ou senha inválidos.".
+**Nenhuma conta conseguiria entrar**: nem o administrador, nem um usuário de
+teste criado só para verificar.
+
+O defeito veio na entrega original do painel (commit `a3a58f1`) e nunca foi
+corrigido.
+
+> Por que passou despercebido: a mensagem exibida é a mesma para "senha
+> errada", "e-mail inexistente" e "senha ausente". Por isso a investigação
+> inicial apontava para a conta — e a conta, de fato, também estava errada.
+
+### 2.2 A conta administrativa não existia no projeto do painel
 
 O painel conversa com o projeto `cuameefomltdijuygzoy` (`admin/js/config.js`).
 Esse projeto tem as migrations aplicadas (`public.papel_atual()`,
@@ -34,7 +71,7 @@ criação foi executado e de onde veio a consulta que mostra `papel =
 administrador`). Trocar de projeto troca todo o `auth.users`: o mesmo e-mail
 em outro projeto é outra conta, com outro id, outra senha e outro papel.
 
-### Como isso se manifestava
+#### Como isso se manifestava
 
 O `supabase-js` envia a requisição para `POST /auth/v1/token?grant_type=password`.
 O GoTrue procura o usuário com:
@@ -56,6 +93,7 @@ parecia existir.
 |---|---|
 | `GET /auth/v1/settings` (chave publishable) | HTTP 200 — chave e projeto válidos |
 | `POST /auth/v1/token?grant_type=password` | HTTP 400 `invalid_credentials` |
+| Corpo enviado pelo painel (capturado no navegador) | `{"email":"…","gotrue_meta_security":{}}` — **sem o campo `password`** |
 | `POST /auth/v1/signup` com o e-mail do administrador | **HTTP 200 — criou conta nova** (o e-mail não existia) |
 | `GET /rest/v1/categorias|oficinas|professores|horarios` | HTTP 200, **0 linhas** (o catálogo público vem do `dados.js`) |
 | `POST /functions/v1/admin-ops` | HTTP 401 — **publicada** |
@@ -82,13 +120,13 @@ logo o e-mail não estava em `auth.users` neste projeto.
 | URL do Supabase errada | `admin/js/config.js` vs. projeto com schema, RLS e Edge Function | ✅ correta |
 | Chave publishable inválida | `GET /auth/v1/settings` | ✅ HTTP 200 |
 | Chave diferente em dev/produção | `config.js` do repositório vs. arquivo publicado na Vercel | ✅ idênticos |
-| Código do `signInWithPassword` | `admin/js/authService.js` | ✅ correto |
+| Código do `signInWithPassword` | `admin/js/authService.js` | ❌ **a chave `senha` era o defeito** (seção 2.1) |
 | Instâncias duplicadas do cliente | `admin/js/supabaseClient.js` | ✅ uma só, `window.supabaseClient` |
 | Consulta do papel | `app_metadata.papel` no JWT `public.papel_atual()` | ✅ mesma fonte de verdade |
 | RLS bloqueando o perfil | políticas de `public.admin_auditoria` | ✅ só afetam leitura de dados, não o login |
 | Sessão / `localStorage` | `persistSession: true`, `autoRefreshToken: true` | ✅ correto |
 
-**Havia, porém, três defeitos reais no painel** que escondiam a causa e
+**Havia, porém, quatro defeitos reais no painel** que escondiam a causa e
 permitiam o acesso indevido — corrigidos junto (seção 4).
 
 ---
@@ -101,7 +139,7 @@ permitiam o acesso indevido — corrigidos junto (seção 4).
 |---|---|
 | `admin/js/diagnostico.js` (novo) | Registro de diagnóstico **sem segredos**: filtra `senha`, `token`, `chave`, `hash`… e guarda o histórico em `sessionStorage` + console. |
 | `admin/js/pages/login.js` | Deixa de tratar **todo** HTTP 400 como "E-mail ou senha inválidos." Agora cada causa tem sua mensagem: `invalid_credentials`, `email_not_confirmed` (400, `error_code` próprio), falha de rede e demais. Registra o código real do erro. |
-| `admin/js/authService.js` | `temPapel()` (papel válido) e `descreverErro()` (normaliza `status`/`code`/`rede`). `permitido()` agora **nega** quando o usuário não tem papel válido. |
+| `admin/js/authService.js` | **Corrige o defeito da senha**: `signInWithPassword({ email, senha })` → `signInWithPassword({ email, password: senha })`. Sem isso a senha nunca chegava ao servidor. Também ganha `temPapel()` (papel válido) e `descreverErro()` (normaliza `status`/`code`/`rede`). `permitido()` agora **nega** quando o usuário não tem papel válido. |
 | `admin/js/guard.js` | Bloqueia quem entra **sem papel** (antes, bastava estar autenticado para abrir o painel inteiro). Mantém a sessão quando a falha é só de rede, em vez de deslogar. Registra a sessão encerrada em outra aba. |
 | `admin/login.html` + 7 páginas | Incluem `js/diagnostico.js`. |
 
@@ -150,6 +188,27 @@ sessão de administrador) e `admin-usuarios` passa a ser publicada com
 conta própria — ou o segredo `ADMIN_SETUP_TOKEN` confere, ou exige um JWT
 válido com o papel `administrador`.
 
+**Publicado.** Em 03/12/2026 a função `admin-usuarios` foi publicada no projeto
+`cuameefomltdijuygzoy` com Verify JWT desligado. Verificado na prática:
+
+```
+POST /functions/v1/admin-usuarios  (sem Authorization)
+→ {"erro":"Sessão não informada. Entre novamente no painel."}   # 401 da própria função
+
+POST /functions/v1/admin-ops       (sem Authorization)
+→ {"code":"UNAUTHORIZED_NO_AUTH_HEADER"}                        # 401 do gateway
+```
+
+A diferença entre as duas respostas prova que `admin-usuarios` passou a ser
+executada (o 401 é dela) e que `admin-ops` continua protegida pelo gateway.
+Com a conta administrator logada, a tela **Administradores** carrega e lista os
+acessos (`GET admin-usuarios → HTTP 200`).
+
+```bash
+supabase functions deploy admin-usuarios --remote=cuameefomltdijuygzoy \
+  --no-verify-jwt --yes
+```
+
 ### 4.4 O que **não** foi tocado
 
 Catálogo público, páginas do site, estrutura visual, tabelas, migrations,
@@ -173,7 +232,11 @@ contas de usuário do projeto. Nenhum registro foi apagado.
 | 7 | Bloqueio administrativo sem autenticação | sempre |
 | 8 | Bloqueio para usuário sem permissão (papel `leitor`) | criado via Admin API quando há `SUPABASE_ACCESS_TOKEN` |
 | 9 | Usuário autenticado **sem papel** é barrado | idem |
-| 10 | O mesmo fluxo no endereço publicado (Vercel) | `--base` |
+| 10 | Administrador abre a tela de Administradores (Edge Function) | idem |
+| 11 | O mesmo fluxo no endereço publicado (Vercel) | `--base` |
+
+**Resultado em 03/12/2026: 14/14 PASS em `https://conexoes-polo1.vercel.app`**
+(e 13/13 na versão anterior à publicação da Edge Function).
 
 ```bash
 python3 -m http.server 8000
@@ -194,5 +257,8 @@ node scripts/testar-painel.mjs --base=https://conexoes-polo1.vercel.app \
    * `invalid_credentials` — e-mail ou senha errados **ou conta ausente no projeto**;
    * `email_not_confirmed` — a conta existe mas o e-mail não foi confirmado;
    * sem código, com `rede: true` — o Supabase está inacessível.
+4. Se a conta está correta e o erro persiste, confira o corpo da requisição
+   no painel **Network**: ele precisa conter o campo `password`. Sem ele, o
+   GoTrue responde `invalid_credentials` mesmo com a senha certa.
 4. Rode `node scripts/reparar-admin.mjs --diagnostico` no servidor para ver o
    estado real das contas.
