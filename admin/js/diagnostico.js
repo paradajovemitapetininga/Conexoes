@@ -1,20 +1,6 @@
 /*
- * Registro de diagnóstico do painel administrativo (Conexões Polo 1).
- *
- * POR QUE EXISTE
- *   Até agora o painel mostrava sempre a mesma mensagem ("E-mail ou senha
- *   inválidos.") para qualquer erro do Supabase Auth. Isso escondia a causa
- *   real — e-mail não confirmado, projeto errado, indisponibilidade de rede —
- *   e deixava a manutenção dependente de adivinhação.
- *
- *   Este módulo registra o que aconteceu, em um formato legível, SEM expor
- *   credenciais: senhas, tokens e chaves nunca são gravados.
- *
- * ONDE O REGISTRO FICA
- *   • console.info    → para quem está diante do navegador;
- *   • sessionStorage → para o suporte copiar um bloco e colar no chamado.
- *
- *   Nada é enviado para servidor nenhum: o registro não sai do navegador.
+ * Diagnóstico local do painel. Registra eventos e códigos, nunca credenciais,
+ * e-mail do usuário ou mensagens brutas do servidor.
  */
 const diagnostico = (function () {
     "use strict";
@@ -22,17 +8,19 @@ const diagnostico = (function () {
     const CHAVE = "conexoes-polo1:diagnostico";
     const LIMITE = 40;
     const PROFUNDIDADE_MAXIMA = 3;
-
-    // Qualquer campo com estes nomes é substituído por "[oculto]".
-    const CAMPOS_SENSIVEIS = /senha|password|passwd|token|secret|apikey|api_key|authorization|cookie|credencial|chave|hash/i;
+    const CAMPOS_SENSIVEIS = /senha|password|passwd|token|secret|apikey|api_key|authorization|cookie|credencial|chave|hash|e-?mail/i;
+    const PADROES_SECRETOS = /\bBearer\s+[A-Za-z0-9._~+/-]+=*|\b(?:sbp_|sb_secret_|eyJ)[A-Za-z0-9._-]+|\b(?:password|senha|token|secret|apikey|authorization)=([^\s&]+)/gi;
+    const PADRAO_EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 
     function ehObjeto(valor) {
         return valor !== null && typeof valor === "object" && !Array.isArray(valor);
     }
 
-    /** Copia o objeto removendo campos sensíveis (não altera o original). */
     function sanitizar(valor, profundidade = 0) {
         if (profundidade > PROFUNDIDADE_MAXIMA) return "[...]";
+        if (typeof valor === "string") {
+            return valor.replace(PADROES_SECRETOS, "[oculto]").replace(PADRAO_EMAIL, "[e-mail oculto]").slice(0, 500);
+        }
         if (Array.isArray(valor)) {
             return valor.slice(0, 20).map((item) => sanitizar(item, profundidade + 1));
         }
@@ -40,9 +28,8 @@ const diagnostico = (function () {
 
         const saida = {};
         for (const [chave, conteudo] of Object.entries(valor)) {
-            saida[chave] = CAMPOS_SENSIVEIS.test(chave)
-                ? "[oculto]"
-                : sanitizar(conteudo, profundidade + 1);
+            if (CAMPOS_SENSIVEIS.test(chave)) continue;
+            saida[chave] = sanitizar(conteudo, profundidade + 1);
         }
         return saida;
     }
@@ -61,33 +48,26 @@ const diagnostico = (function () {
         try {
             window.sessionStorage?.setItem(CHAVE, JSON.stringify(lista.slice(-LIMITE)));
         } catch {
-            // Modo privado ou cota cheia: o console continua sendo o registro.
+            // O espelho no console continua disponível se sessionStorage falhar.
         }
     }
 
-    /**
-     * Registra um evento.
-     * @param {string} evento identificador curto ("login.falha", "sessao.perdida"...)
-     * @param {object} [dados]  detalhes livres de segredo
-     * @returns {object} o registro criado
-     */
     function registrar(evento, dados = {}) {
+        const nomeEvento = String(evento ?? "evento").replace(/[^a-z0-9._-]/gi, "").slice(0, 80);
+        const dadosSeguros = sanitizar(dados);
         const registro = {
             quando: new Date().toISOString(),
-            evento,
-            dados: sanitizar(dados)
+            evento: nomeEvento,
+            dados: dadosSeguros
         };
 
-        console.info(`[diagnostico] ${evento}`, registro.dados);
-
+        console.info(`[diagnostico] ${nomeEvento}`, dadosSeguros);
         const lista = ler();
         lista.push(registro);
         gravar(lista);
-
         return registro;
     }
 
-    /** Bloco pronto para colar num chamado de suporte. */
     function resumo() {
         return ler()
             .map((registro) => `${registro.quando} ${registro.evento} ${JSON.stringify(registro.dados)}`)
@@ -98,7 +78,7 @@ const diagnostico = (function () {
         try {
             window.sessionStorage?.removeItem(CHAVE);
         } catch {
-            // ignora
+            // Ignora indisponibilidade do sessionStorage.
         }
     }
 

@@ -24,7 +24,7 @@
 //
 // Variáveis de ambiente (Supabase já provides SUPABASE_URL,
 // SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY):
-//   ALLOWED_ORIGIN   origem autorizada no CORS. Padrão: "*".
+//   ALLOWED_ORIGIN   origem de produção autorizada no CORS. Padrão: domínio público.
 //
 // Deploy: Supabase → Edge Functions → admin-ops → Deploy.
 //         "Verify JWT" ligado (o padrão da plataforma).
@@ -35,15 +35,28 @@ import { createClient, type User } from "npm:@supabase/supabase-js@2.118.0";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
+const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN")?.trim()
+  || "https://conexoes-polo1.vercel.app";
+const ORIGENS_PERMITIDAS = new Set([
+  ALLOWED_ORIGIN,
+  "http://localhost:8000",
+  "http://127.0.0.1:8000",
+]);
+const PAPEIS = ["administrador", "editor", "leitor"] as const;
+const NIVEIS: Record<string, number> = { leitor: 1, editor: 2, administrador: 3 };
 
 const VALIDADE_TOKEN_MINUTOS = 5;
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+function corsHeaders(req: Request): Record<string, string> {
+  const origem = req.headers.get("Origin") ?? "";
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  if (ORIGENS_PERMITIDAS.has(origem)) headers["Access-Control-Allow-Origin"] = origem;
+  return headers;
+}
 
 class HttpError extends Error {
   constructor(public status: number, message: string, public codigo?: string) {
@@ -51,10 +64,10 @@ class HttpError extends Error {
   }
 }
 
-function json(body: unknown, status = 200): Response {
+function json(req: Request, body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(req), "Content-Type": "application/json" },
   });
 }
 
@@ -124,8 +137,7 @@ function papelDoUsuario(user: User): string {
 }
 
 function exigeEscopo(papel: string, minimo: "editor" | "administrador"): void {
-  const niveis: Record<string, number> = { leitor: 1, editor: 2, administrador: 3 };
-  if ((niveis[papel] ?? 0) < niveis[minimo]) {
+  if (!PAPEIS.includes(papel as typeof PAPEIS[number]) || (NIVEIS[papel] ?? 0) < NIVEIS[minimo]) {
     throw new HttpError(403, "Você não tem permissão para executar esta operação.", "permissao_negada");
   }
 }
@@ -189,10 +201,10 @@ async function sha256Hex(texto: string): Promise<string> {
 // ---------------------------------------------------------------------------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: corsHeaders(req) });
   }
   if (req.method !== "POST") {
-    return json({ erro: "Método não permitido." }, 405);
+    return json(req, { erro: "Método não permitido." }, 405);
   }
 
   try {
@@ -253,12 +265,12 @@ Deno.serve(async (req) => {
       throw traduzirErro(error);
     }
 
-    return json({ ok: true, dados: data });
+    return json(req, { ok: true, dados: data });
   } catch (error) {
     if (error instanceof HttpError) {
-      return json({ erro: error.message, codigo: error.codigo ?? null }, error.status);
+      return json(req, { erro: error.message, codigo: error.codigo ?? null }, error.status);
     }
     console.error("[admin-ops] erro inesperado:", error);
-    return json({ erro: "Erro interno.", codigo: null }, 500);
+    return json(req, { erro: "Erro interno.", codigo: null }, 500);
   }
 });

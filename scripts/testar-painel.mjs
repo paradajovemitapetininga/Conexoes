@@ -26,8 +26,8 @@
 
    CONTAS DE TESTE
      O script precisa de uma conta COM PAPEL e de uma conta SEM PERMISSÃO.
-     Se houver SUPABASE_ACCESS_TOKEN no ambiente, ele cria as contas de teste
-     pela API oficial do Supabase (Admin API) e as remove no final.
+     A criação de contas pela Admin API é opcional e exige --criar-contas-teste
+     além de SUPABASE_ACCESS_TOKEN. Contas existentes nunca são apagadas.
 
    SAÍDA
      Uma linha por teste (PASS / FAIL / SKIP) e código de saída 1 se
@@ -35,6 +35,7 @@
    ============================================================================= */
 
 import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
 import process from "node:process";
 
 const require = createRequire(import.meta.url);
@@ -59,7 +60,7 @@ const opcoes = {
     senha: process.env.SENHA_ADMIN || "",
     emailLeitor: process.env.EMAIL_LEITOR || "",
     senhaLeitor: process.env.SENHA_LEITOR || "",
-    manterContas: false,
+    criarContasTeste: false,
     ajuda: false
 };
 
@@ -70,7 +71,7 @@ for (const arg of args) {
     else if (arg.startsWith("--senha=")) opcoes.senha = arg.slice(8);
     else if (arg.startsWith("--email-leitor=")) opcoes.emailLeitor = arg.slice(15);
     else if (arg.startsWith("--senha-leitor=")) opcoes.senhaLeitor = arg.slice(15);
-    else if (arg === "--manter-contas") opcoes.manterContas = true;
+    else if (arg === "--criar-contas-teste") opcoes.criarContasTeste = true;
     else if (arg === "--ajuda" || arg === "-h") opcoes.ajuda = true;
     else {
         console.error(`Opção desconhecida: ${arg}`);
@@ -94,6 +95,7 @@ const PROJECT_REF = process.env.SUPABASE_PROJECT_REF || "cuameefomltdijuygzoy";
 const PROJECT_URL = `https://${PROJECT_REF}.supabase.co`;
 
 async function serviceRole() {
+    if (!opcoes.criarContasTeste) return "";
     const token = process.env.SUPABASE_ACCESS_TOKEN?.trim();
     if (!token) return "";
 
@@ -136,11 +138,11 @@ async function criarConta(chave, email, senha, papel) {
     const appMetadata = { provider: "email", providers: ["email"] };
     if (papel) appMetadata.papel = papel;
 
-    // Remove uma conta anterior com o mesmo e-mail (o e-mail é único no Auth).
+    // Falha fechada em colisão: nunca apaga uma conta que o script não criou.
     const lista = await adminApi(chave, "users?page=1&per_page=200");
     for (const usuario of lista?.users ?? []) {
         if ((usuario.email ?? "").toLowerCase() === email.toLowerCase()) {
-            await adminApi(chave, `users/${usuario.id}`, { metodo: "DELETE" });
+            throw new Error("Colisão no e-mail aleatório de teste; nenhuma conta existente foi removida.");
         }
     }
 
@@ -158,13 +160,8 @@ async function criarConta(chave, email, senha, papel) {
     return criado?.id ?? "";
 }
 
-async function excluirConta(chave, email) {
-    const lista = await adminApi(chave, "users?page=1&per_page=200");
-    for (const usuario of lista?.users ?? []) {
-        if ((usuario.email ?? "").toLowerCase() === email.toLowerCase()) {
-            await adminApi(chave, `users/${usuario.id}`, { metodo: "DELETE" });
-        }
-    }
+async function excluirConta(chave, id) {
+    await adminApi(chave, `users/${encodeURIComponent(id)}`, { metodo: "DELETE" });
 }
 
 /* ------------------------------------------------------------- auxiliares */
@@ -245,10 +242,22 @@ async function executar() {
 
         /* -- 2. Credenciais inválidas -------------------------------------- */
         await page.goto(`${opcoes.base}/admin/login.html`, { waitUntil: "domcontentloaded" });
+        let corpoTemPassword = false;
+        const observarToken = (request) => {
+            if (!request.url().includes("/auth/v1/token") || !request.postData()) return;
+            try {
+                const corpo = JSON.parse(request.postData());
+                corpoTemPassword = Object.hasOwn(corpo, "password");
+            } catch {
+                corpoTemPassword = false;
+            }
+        };
+        page.on("request", observarToken);
         await page.fill("#campo-email", opcoes.email || "inexistente@example.com");
         await page.fill("#campo-senha", "senha-errada-de-teste");
         await page.click("#entrar");
         await page.waitForTimeout(1200);
+        page.off("request", observarToken);
 
         const mensagemErro = (await page.textContent("#login-erro").catch(() => ""))?.trim() ?? "";
         const codigo = await codigoDiagnostico(page);
@@ -263,6 +272,11 @@ async function executar() {
             "Diagnóstico registra o código real do erro",
             codigo ? "PASS" : "FAIL",
             codigo ? `código "${codigo}"` : "nenhum registro em sessionStorage"
+        );
+        registrar(
+            "Corpo de /auth/v1/token contém password",
+            corpoTemPassword ? "PASS" : "FAIL",
+            corpoTemPassword ? "campo presente; valor não exibido" : "campo ausente na requisição observada"
         );
 
         /* -- 1, 2, 3. Login do administrador ------------------------------- */
@@ -348,12 +362,11 @@ async function executar() {
         let senhaSemPermissao = opcoes.senhaLeitor;
 
         if (!emailSemPermissao && chaves) {
-            const aleatorio = Date.now().toString(36);
+            const aleatorio = randomUUID().slice(0, 12);
             emailSemPermissao = `teste-leitor-${aleatorio}@conexoes-polo1.teste`;
             senhaSemPermissao = `Leitor-${aleatorio}-9f2a`;
 
-            await criarConta(chaves, emailSemPermissao, senhaSemPermissao, "leitor");
-            contasCriadas.push(emailSemPermissao);
+            contasCriadas.push(await criarConta(chaves, emailSemPermissao, senhaSemPermissao, "leitor"));
         }
 
         if (!emailSemPermissao || !senhaSemPermissao) {
@@ -396,12 +409,11 @@ async function executar() {
         let senhaSemPapel = process.env.SENHA_SEM_PAPEL || "";
 
         if (!emailSemPapel && chaves) {
-            const aleatorio = Date.now().toString(36);
+            const aleatorio = randomUUID().slice(0, 12);
             emailSemPapel = `teste-sem-papel-${aleatorio}@conexoes-polo1.teste`;
             senhaSemPapel = `SemPapel-${aleatorio}-9f2a`;
 
-            await criarConta(chaves, emailSemPapel, senhaSemPapel, null);
-            contasCriadas.push(emailSemPapel);
+            contasCriadas.push(await criarConta(chaves, emailSemPapel, senhaSemPapel, null));
         }
 
         if (!emailSemPapel || !senhaSemPapel) {
@@ -427,9 +439,23 @@ async function executar() {
             );
         }
     } finally {
-        if (chaves && !opcoes.manterContas) {
-            for (const email of contasCriadas) {
-                await excluirConta(chaves, email).catch(() => {});
+        if (chaves) {
+            for (const id of contasCriadas) {
+                try {
+                    await excluirConta(chaves, id);
+                    try {
+                        await adminApi(chaves, `users/${encodeURIComponent(id)}`);
+                        registrar("Limpeza de conta E2E", "FAIL", "a conta ainda existe após exclusão");
+                    } catch (erro) {
+                        if (!String(erro?.message ?? erro).includes("HTTP 404")) {
+                            registrar("Limpeza de conta E2E", "FAIL", "não foi possível confirmar a exclusão");
+                        } else {
+                            registrar("Limpeza de conta E2E", "PASS", "conta de teste removida e verificada");
+                        }
+                    }
+                } catch {
+                    registrar("Limpeza de conta E2E", "FAIL", "falha ao remover uma conta criada pelo teste");
+                }
             }
         }
         await contexto.close();
@@ -445,8 +471,8 @@ async function executar() {
 }
 
 if (opcoes.ajuda) {
-    console.log("Uso: node scripts/testar-painel.mjs [--base=URL] [--email=E] [--senha=S] [--email-leitor=E] [--senha-leitor=S]");
-    console.log("Variáveis: SUPABASE_ACCESS_TOKEN (cria contas de teste), EMAIL_ADMIN, SENHA_ADMIN");
+    console.log("Uso: node scripts/testar-painel.mjs [--base=URL] [--email=E] [--senha=S] [--email-leitor=E] [--senha-leitor=S] [--criar-contas-teste]");
+    console.log("Contas temporárias só são criadas com --criar-contas-teste e SUPABASE_ACCESS_TOKEN; contas preexistentes nunca são removidas.");
 } else {
     executar().catch((erro) => {
         console.error(`\n✗ ${erro.message}`);

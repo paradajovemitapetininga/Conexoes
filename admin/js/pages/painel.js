@@ -106,7 +106,8 @@
             console.error("[painel] Falha ao carregar as últimas alterações:", falha);
 
             if (api.ehPermissaoNegada(falha)) {
-                elementos.lista.innerHTML = '<li class="estado-vazio"><strong>Histórico restrito.</strong>O histórico de alterações está disponível para administradores e editores.</li>';
+                const perfis = `${authService.ROTULOS_PAPEL_PLURAL.administrador} e ${authService.ROTULOS_PAPEL_PLURAL.editor}`;
+                elementos.lista.innerHTML = `<li class="estado-vazio"><strong>Histórico restrito.</strong>O histórico de alterações está disponível para ${ui.escapeHtml(perfis)}.</li>`;
                 return;
             }
 
@@ -124,8 +125,9 @@
             preencherIndicadores(null);
 
             if (api.ehPermissaoNegada(falha)) {
-                mostrarAviso("Os indicadores agregados e o histórico de alterações ficam disponíveis para administradores e editores. Como leitor, você pode consultar as listas de cursos, horários, categorias e professores.");
-                ui.mostrarFeedback(elementos.feedback, "info", "Indicadores e histórico detalhado: disponíveis apenas para administradores e editores.");
+                const perfis = `${authService.ROTULOS_PAPEL_PLURAL.administrador} e ${authService.ROTULOS_PAPEL_PLURAL.editor}`;
+                mostrarAviso(`Os indicadores agregados e o histórico de alterações ficam disponíveis para ${perfis}.`);
+                ui.mostrarFeedback(elementos.feedback, "info", `Indicadores e histórico detalhado: disponíveis apenas para ${perfis}.`);
                 return;
             }
 
@@ -143,6 +145,8 @@
 
     function iniciar() {
         elementos.recarregar?.addEventListener("click", carregar);
+        // Usuário consulta somente as listas e não carrega indicadores nem histórico.
+        if (!authService.temNivel(authService.papel(), "editor")) return;
         carregar();
     }
 
