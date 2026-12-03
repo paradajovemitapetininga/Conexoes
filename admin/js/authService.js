@@ -103,7 +103,11 @@ const authService = (function () {
          * @returns {Promise<{ user: object|null, error: Error|null }>}
          */
         async signIn(email, senha) {
-            const { data, error } = await auth().signInWithPassword({ email, senha });
+            // ATENÇÃO: a API do Supabase espera a chave "password". Passar
+            // "senha" faz o SDK montar o corpo SEM o campo password, e o
+            // GoTrue responde 400 invalid_credentials — ou seja, "E-mail ou
+            // senha inválidos." mesmo com a senha correta.
+            const { data, error } = await auth().signInWithPassword({ email, password: senha });
             return { user: data?.user ?? null, error };
         },
 

@@ -170,14 +170,29 @@ async function excluirConta(chave, email) {
 /* ------------------------------------------------------------- auxiliares */
 
 async function entrar(page, email, senha) {
+    // Cada cenário começa SEM sessão: se sobrar sessão do cenário anterior,
+    // a página de login reencontra o usuário e redireciona antes do formulário
+    // ser enviado — o teste passaria a medir a sessão velha, não a conta nova.
+    await page.goto(`${opcoes.base}/admin/login.html`, { waitUntil: "domcontentloaded" });
+    await page.evaluate(() => {
+        try { window.localStorage.clear(); } catch {}
+    });
     await page.goto(`${opcoes.base}/admin/login.html`, { waitUntil: "domcontentloaded" });
     await page.fill("#campo-email", email);
     await page.fill("#campo-senha", senha);
-    await Promise.all([
-        page.waitForLoadState("networkidle").catch(() => {}),
-        page.click("#entrar")
-    ]);
-    await page.waitForTimeout(600);
+    await page.click("#entrar");
+
+    // Entra no painel OU mostra a mensagem de recusa: qualquer um dos dois
+    // é um desfecho válido do login.
+    await page.waitForFunction(
+        () =>
+            !window.location.pathname.endsWith("login.html") ||
+            ((document.querySelector("#login-erro")?.textContent || "").trim().length > 0),
+        null,
+        { timeout: 20000 }
+    ).catch(() => {});
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.waitForTimeout(400);
 }
 
 async function codigoDiagnostico(page) {
@@ -187,6 +202,19 @@ async function codigoDiagnostico(page) {
             const lista = bruto ? JSON.parse(bruto) : [];
             const ultimo = lista[lista.length - 1];
             return ultimo?.dados?.codigo ?? "";
+        } catch {
+            return "";
+        }
+    });
+}
+
+/** Último evento registrado pelo módulo de diagnóstico (ex.: "login.sem-papel"). */
+async function eventoDiagnostico(page) {
+    return page.evaluate(() => {
+        try {
+            const bruto = sessionStorage.getItem("conexoes-polo1:diagnostico");
+            const lista = bruto ? JSON.parse(bruto) : [];
+            return lista[lista.length - 1]?.evento ?? "";
         } catch {
             return "";
         }
@@ -339,12 +367,15 @@ async function executar() {
                 );
 
                 await page.goto(`${opcoes.base}/admin/administradores.html`, { waitUntil: "domcontentloaded" });
-                await page.waitForTimeout(1200);
-                const bloqueado = page.url().includes("login.html");
+                await page.waitForTimeout(1500);
+                // O painel pode devolver o leitor para o login (com aviso) ou
+                // direto para a página inicial. O que NÃO pode acontecer é
+                // entregar a página restrita.
+                const bloqueado = !page.url().includes("administradores.html");
                 registrar(
                     "Usuário sem permissão não abre páginas restritas",
                     bloqueado ? "PASS" : "FAIL",
-                    bloqueado ? page.url() : `abriu ${page.url()}`
+                    bloqueado ? `redirecionado para ${page.url()}` : `abriu ${page.url()}`
                 );
             }
         }
@@ -369,10 +400,19 @@ async function executar() {
             await entrar(page, emailSemPapel, senhaSemPapel);
             const barrado = page.url().includes("login.html");
             const mensagem = (await page.textContent("#login-erro").catch(() => ""))?.trim() ?? "";
+            // Barrado de verdade = autenticou e foi NEGADO por falta de papel.
+            // Se o evento for "login.falha", a credencial nem chegou a ser
+            // conferida — o teste não pode passar por acidente.
+            const evento = await eventoDiagnostico(page);
+            const barradoPorPapel = barrado && evento === "login.sem-papel";
             registrar(
                 "Usuário sem papel é barrado",
-                barrado ? "PASS" : "FAIL",
-                barrado ? `permissão negada: "${mensagem}"` : `entrou no painel (url: ${page.url()})`
+                barradoPorPapel ? "PASS" : "FAIL",
+                barradoPorPapel
+                    ? `permissão negada: "${mensagem}"`
+                    : barrado
+                        ? `foi barrado, mas o evento do diagnóstico foi "${evento || "(nenhum)"}" (esperado login.sem-papel)`
+                        : `entrou no painel (url: ${page.url()})`
             );
         }
     } finally {
