@@ -17,6 +17,10 @@ async function teste(nome, fn) {
 
 const authSource = await carregar("admin/js/authService.js");
 let requisicaoLogin;
+let requisicaoRecuperacao;
+let requisicaoSenha;
+let requisicaoSessao;
+let codigoTroca;
 const contextoAuth = {
     window: {
         supabaseClient: {
@@ -24,6 +28,22 @@ const contextoAuth = {
                 signInWithPassword: async (payload) => {
                     requisicaoLogin = payload;
                     return { data: { user: { id: "teste" } }, error: null };
+                },
+                resetPasswordForEmail: async (...args) => {
+                    requisicaoRecuperacao = args;
+                    return { error: null };
+                },
+                updateUser: async (payload) => {
+                    requisicaoSenha = payload;
+                    return { data: { user: { id: "teste" } }, error: null };
+                },
+                setSession: async (payload) => {
+                    requisicaoSessao = payload;
+                    return { data: { session: { access_token: "sessao-teste" } }, error: null };
+                },
+                exchangeCodeForSession: async (code) => {
+                    codigoTroca = code;
+                    return { data: { session: { access_token: "sessao-pkce" } }, error: null };
                 }
             }
         }
@@ -42,6 +62,39 @@ await teste("signIn envia email normalizado e a chave password", () => {
         password: "senha-de-teste"
     });
     assert.equal(Object.hasOwn(requisicaoLogin, "senha"), false);
+});
+
+await auth.solicitarRecuperacao("  PESSOA@EXEMPLO.COM ", "https://conexoes-polo1.vercel.app/admin/login.html");
+await auth.definirNovaSenha("senha-nova-de-teste");
+await auth.instalarSessaoRecuperacao("access-teste", "refresh-teste");
+await auth.trocarCodigoRecuperacao("codigo-unico-teste");
+
+await teste("recuperação envia redirect de produção e email normalizado", () => {
+    assert.deepEqual(JSON.parse(JSON.stringify(requisicaoRecuperacao)), [
+        "pessoa@exemplo.com",
+        { redirectTo: "https://conexoes-polo1.vercel.app/admin/login.html" }
+    ]);
+});
+
+await teste("troca de senha e callback usam as operações Auth esperadas", () => {
+    assert.deepEqual(JSON.parse(JSON.stringify(requisicaoSenha)), { password: "senha-nova-de-teste" });
+    assert.deepEqual(JSON.parse(JSON.stringify(requisicaoSessao)), {
+        access_token: "access-teste",
+        refresh_token: "refresh-teste"
+    });
+    assert.equal(codigoTroca, "codigo-unico-teste");
+});
+
+await teste("tela implementa recuperação com confirmação e mensagem anti-enumeração", async () => {
+    const html = await carregar("admin/login.html");
+    const login = await carregar("admin/js/pages/login.js");
+    assert.match(html, /id="form-recuperacao"/);
+    assert.match(html, /id="form-nova-senha"/);
+    assert.match(html, /id="campo-confirmar-senha"/);
+    assert.match(login, /Se houver uma conta para esse e-mail/);
+    assert.match(login, /REDIRECT_RECUPERACAO\s*=\s*"https:\/\/conexoes-polo1\.vercel\.app\/admin\/login\.html"/);
+    assert.match(login, /limparURLRecuperacao\(\)/);
+    assert.doesNotMatch(login, /diagnostico\.registrar\([^\n]*(?:access_token|refresh_token|email)/i);
 });
 
 await teste("rótulos e chaves internas são únicos e alinhados às Edge Functions", async () => {

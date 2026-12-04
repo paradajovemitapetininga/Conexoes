@@ -973,6 +973,38 @@ textarea[aria-invalid="true"] {
     font-size: .92rem;
 }
 
+.login-tela [hidden] {
+    display: none !important;
+}
+
+.login-tela__titulo-secundario {
+    margin: 0 0 6px;
+    font-size: 1.2rem;
+}
+
+.login-tela__texto-menor {
+    color: var(--muted);
+    margin: 0 0 18px;
+    font-size: .92rem;
+}
+
+.link-botao {
+    appearance: none;
+    border: 0;
+    padding: 10px 4px;
+    background: transparent;
+    color: var(--blue);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.link-botao:focus-visible {
+    outline: 3px solid var(--sky);
+    outline-offset: 2px;
+}
+
 .login-tela__voltar {
     display: inline-block;
     margin-top: 18px;

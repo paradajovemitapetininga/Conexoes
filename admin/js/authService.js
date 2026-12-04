@@ -97,6 +97,32 @@ const authService = (function () {
             return { user: data?.user ?? null, error };
         },
 
+        async solicitarRecuperacao(email, redirectTo) {
+            const { error } = await auth().resetPasswordForEmail(
+                String(email ?? "").trim().toLowerCase(),
+                { redirectTo }
+            );
+            return { error };
+        },
+
+        async definirNovaSenha(senha) {
+            const { data, error } = await auth().updateUser({ password: senha });
+            return { user: data?.user ?? null, error };
+        },
+
+        async instalarSessaoRecuperacao(accessToken, refreshToken) {
+            const { data, error } = await auth().setSession({
+                access_token: accessToken,
+                refresh_token: refreshToken
+            });
+            return { session: data?.session ?? null, error };
+        },
+
+        async trocarCodigoRecuperacao(code) {
+            const { data, error } = await auth().exchangeCodeForSession(code);
+            return { session: data?.session ?? null, error };
+        },
+
         async signOut(scope = "local") {
             const { error } = await auth().signOut({ scope });
             return { error };
