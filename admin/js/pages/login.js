@@ -1,6 +1,6 @@
 /*
- * Página de login do painel (admin/login.html).
- * O redirect só aceita páginas conhecidas e autorizadas para o papel atual.
+ * Login e recuperação de senha do painel Conexões Polo 1.
+ * O callback de recuperação usa apenas a rota HTTPS oficial e nunca registra tokens.
  */
 (function paginaLogin() {
     "use strict";
@@ -12,17 +12,31 @@
     ]);
     const PADRAO_SEGURANCA = /^[a-z0-9-]+\.html$/;
     const PADRAO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const REDIRECT_RECUPERACAO = "https://conexoes-polo1.vercel.app/admin/login.html";
+    const TAMANHO_MINIMO_SENHA = 8;
 
     const ERRO_GENERICO = "E-mail ou senha inválidos.";
     const ERRO_INESPERADO = "Não foi possível entrar agora. Tente novamente em instantes.";
     const ERRO_NAO_CONFIRMADO = "Seu e-mail ainda não foi confirmado. Confira a caixa de entrada.";
     const ERRO_REDE = "Não foi possível falar com o servidor de autenticação. Verifique a conexão e tente novamente.";
     const ERRO_SEM_PERMISSAO = "Seu acesso ainda não foi liberado. Fale com a coordenação.";
+    const ERRO_LINK_RECUPERACAO = "Este link de recuperação é inválido ou expirou. Solicite um novo link.";
+    const SUCESSO_PEDIDO_RECUPERACAO = "Se houver uma conta para esse e-mail, enviaremos um link para redefinir a senha.";
 
     const formulario = document.getElementById("form-login");
+    const formularioRecuperacao = document.getElementById("form-recuperacao");
+    const formularioNovaSenha = document.getElementById("form-nova-senha");
+    const modoLogin = document.getElementById("modo-login");
+    const modoRecuperacao = document.getElementById("modo-recuperacao");
+    const modoNovaSenha = document.getElementById("modo-nova-senha");
     const campoEmail = document.getElementById("campo-email");
     const campoSenha = document.getElementById("campo-senha");
+    const campoEmailRecuperacao = document.getElementById("campo-email-recuperacao");
+    const campoNovaSenha = document.getElementById("campo-nova-senha");
+    const campoConfirmarSenha = document.getElementById("campo-confirmar-senha");
     const botaoEntrar = document.getElementById("entrar");
+    const botaoSolicitarRecuperacao = document.getElementById("solicitar-recuperacao");
+    const botaoSalvarSenha = document.getElementById("salvar-nova-senha");
     const feedbackErro = document.getElementById("login-erro");
     let enviando = false;
 
@@ -45,6 +59,23 @@
         if (rede) return ERRO_REDE;
         if (codigo === "invalid_credentials" || codigo === "user_not_found") return ERRO_GENERICO;
         return ERRO_INESPERADO;
+    }
+
+    function mostrarModo(modo) {
+        modoLogin.hidden = modo !== "login";
+        modoRecuperacao.hidden = modo !== "recuperacao";
+        modoNovaSenha.hidden = modo !== "nova-senha";
+        ui.limparFeedback(feedbackErro);
+        if (modo === "login") campoEmail.focus();
+        if (modo === "recuperacao") campoEmailRecuperacao.focus();
+        if (modo === "nova-senha") campoNovaSenha.focus();
+    }
+
+    function limparURLRecuperacao() {
+        const url = new URL(window.location.href);
+        ["code", "type", "error", "error_code", "error_description"].forEach((chave) => url.searchParams.delete(chave));
+        url.hash = "";
+        window.history.replaceState({}, document.title, `${url.pathname}${url.search}`);
     }
 
     function mostrarMotivo() {
@@ -107,7 +138,6 @@
                 });
                 return;
             } else if (session.user) {
-                // Erros transitórios/inesperados não são uma recusa explícita.
                 usuario = session.user;
                 diagnostico.registrar("acesso.erro", {
                     pagina: "login.html",
@@ -131,32 +161,77 @@
         irParaPainel(papel);
     }
 
-    function validarCampos() {
-        let valido = true;
-        ui.limparErroNoCampo(campoEmail);
-        ui.limparErroNoCampo(campoSenha);
-
-        const email = campoEmail.value.trim().toLowerCase();
+    function validarEmail(input) {
+        const email = input.value.trim().toLowerCase();
+        ui.limparErroNoCampo(input);
         if (!email) {
-            ui.mostrarErroNoCampo(campoEmail, "Informe o e-mail.");
-            valido = false;
-        } else if (!PADRAO_EMAIL.test(email)) {
-            ui.mostrarErroNoCampo(campoEmail, "Informe um e-mail válido.");
-            valido = false;
+            ui.mostrarErroNoCampo(input, "Informe o e-mail.");
+            input.focus();
+            return "";
         }
+        if (!PADRAO_EMAIL.test(email)) {
+            ui.mostrarErroNoCampo(input, "Informe um e-mail válido.");
+            input.focus();
+            return "";
+        }
+        return email;
+    }
+
+    function validarCamposLogin() {
+        const email = validarEmail(campoEmail);
+        ui.limparErroNoCampo(campoSenha);
+        if (!email) return false;
         if (!campoSenha.value) {
             ui.mostrarErroNoCampo(campoSenha, "Informe a senha.");
-            valido = false;
+            campoSenha.focus();
+            return false;
         }
-        if (!valido) formulario.querySelector("[aria-invalid='true']")?.focus();
-        return valido;
+        return true;
+    }
+
+    async function processarCallbackRecuperacao() {
+        const url = new URL(window.location.href);
+        const fragmento = new URLSearchParams(url.hash.replace(/^#/, ""));
+        const codigo = url.searchParams.get("code");
+        const tipo = fragmento.get("type") || url.searchParams.get("type");
+        const erroCallback = fragmento.get("error_code") || url.searchParams.get("error_code")
+            || fragmento.get("error") || url.searchParams.get("error");
+        const temDadosRecuperacao = tipo === "recovery" || Boolean(codigo) || Boolean(erroCallback);
+
+        if (!temDadosRecuperacao) return false;
+        modoLogin.hidden = true;
+        modoRecuperacao.hidden = true;
+        modoNovaSenha.hidden = false;
+
+        try {
+            let resultado;
+            if (codigo) {
+                resultado = await authService.trocarCodigoRecuperacao(codigo);
+            } else {
+                resultado = await authService.instalarSessaoRecuperacao(
+                    fragmento.get("access_token"),
+                    fragmento.get("refresh_token")
+                );
+            }
+            if (resultado.error || !resultado.session) throw resultado.error || new Error("Sessão de recuperação ausente.");
+
+            limparURLRecuperacao();
+            ui.limparFeedback(feedbackErro);
+            campoNovaSenha.focus();
+        } catch (falha) {
+            limparURLRecuperacao();
+            modoNovaSenha.hidden = true;
+            modoLogin.hidden = false;
+            ui.mostrarFeedback(feedbackErro, "erro", ERRO_LINK_RECUPERACAO);
+        }
+        return true;
     }
 
     formulario.addEventListener("submit", async (evento) => {
         evento.preventDefault();
         if (enviando) return;
         ui.limparFeedback(feedbackErro);
-        if (!validarCampos()) return;
+        if (!validarCamposLogin()) return;
 
         enviando = true;
         ui.definirCarregando(botaoEntrar, true, "Entrando...");
@@ -201,14 +276,155 @@
         }
     });
 
-    mostrarMotivo();
-    verificarSessaoExistente().catch((falha) => {
+    document.getElementById("abrir-recuperacao").addEventListener("click", () => {
+        campoEmailRecuperacao.value = campoEmail.value.trim().toLowerCase();
+        mostrarModo("recuperacao");
+    });
+
+    document.querySelectorAll("[data-voltar-login]").forEach((botao) => {
+        botao.addEventListener("click", () => mostrarModo("login"));
+    });
+
+    document.getElementById("cancelar-nova-senha").addEventListener("click", async () => {
+        try {
+            await authService.signOut("local");
+        } catch (falha) {
+            const descricao = authService.descreverErro(falha);
+            diagnostico.registrar("recuperacao.cancelamento-erro", {
+                codigo: descricao.codigo,
+                status: descricao.status,
+                rede: descricao.rede
+            });
+        } finally {
+            limparURLRecuperacao();
+            formularioNovaSenha.reset();
+            mostrarModo("login");
+        }
+    });
+
+    formularioRecuperacao.addEventListener("submit", async (evento) => {
+        evento.preventDefault();
+        if (enviando) return;
+        ui.limparFeedback(feedbackErro);
+        const email = validarEmail(campoEmailRecuperacao);
+        if (!email) return;
+
+        enviando = true;
+        ui.definirCarregando(botaoSolicitarRecuperacao, true, "Enviando...");
+        try {
+            const { error } = await authService.solicitarRecuperacao(email, REDIRECT_RECUPERACAO);
+            if (error) {
+                const descricao = authService.descreverErro(error);
+                diagnostico.registrar("recuperacao.erro", {
+                    codigo: descricao.codigo,
+                    status: descricao.status,
+                    rede: descricao.rede
+                });
+                ui.mostrarFeedback(feedbackErro, "erro", descricao.rede
+                    ? ERRO_REDE
+                    : "Não foi possível solicitar a recuperação agora. Tente novamente mais tarde.");
+                return;
+            }
+
+            diagnostico.registrar("recuperacao.solicitada", {});
+            ui.mostrarFeedback(feedbackErro, "sucesso", SUCESSO_PEDIDO_RECUPERACAO);
+        } catch (falha) {
+            const descricao = authService.descreverErro(falha);
+            diagnostico.registrar("recuperacao.erro", {
+                codigo: descricao.codigo,
+                status: descricao.status,
+                rede: descricao.rede
+            });
+            ui.mostrarFeedback(feedbackErro, "erro", descricao.rede
+                ? ERRO_REDE
+                : "Não foi possível solicitar a recuperação agora. Tente novamente mais tarde.");
+        } finally {
+            enviando = false;
+            ui.definirCarregando(botaoSolicitarRecuperacao, false);
+        }
+    });
+
+    formularioNovaSenha.addEventListener("submit", async (evento) => {
+        evento.preventDefault();
+        if (enviando) return;
+        ui.limparFeedback(feedbackErro);
+        [campoNovaSenha, campoConfirmarSenha].forEach(ui.limparErroNoCampo);
+
+        if (campoNovaSenha.value.length < TAMANHO_MINIMO_SENHA) {
+            ui.mostrarErroNoCampo(campoNovaSenha, `Use pelo menos ${TAMANHO_MINIMO_SENHA} caracteres.`);
+            campoNovaSenha.focus();
+            return;
+        }
+        if (campoNovaSenha.value !== campoConfirmarSenha.value) {
+            ui.mostrarErroNoCampo(campoConfirmarSenha, "As senhas não coincidem.");
+            campoConfirmarSenha.focus();
+            return;
+        }
+
+        enviando = true;
+        ui.definirCarregando(botaoSalvarSenha, true, "Salvando...");
+        try {
+            const { user, error } = await authService.definirNovaSenha(campoNovaSenha.value);
+            if (error || !user) {
+                const descricao = authService.descreverErro(error);
+                diagnostico.registrar("recuperacao.atualizacao-erro", {
+                    codigo: descricao.codigo,
+                    status: descricao.status,
+                    rede: descricao.rede
+                });
+                ui.mostrarFeedback(feedbackErro, "erro", descricao.rede
+                    ? ERRO_REDE
+                    : "Não foi possível atualizar a senha. Solicite um novo link de recuperação.");
+                return;
+            }
+
+            await authService.signOut("local");
+            limparURLRecuperacao();
+            formularioNovaSenha.reset();
+            mostrarModo("login");
+            ui.mostrarFeedback(feedbackErro, "sucesso", "Senha atualizada. Entre com a nova senha.");
+            diagnostico.registrar("recuperacao.senha-atualizada", {});
+        } catch (falha) {
+            const descricao = authService.descreverErro(falha);
+            diagnostico.registrar("recuperacao.atualizacao-erro", {
+                codigo: descricao.codigo,
+                status: descricao.status,
+                rede: descricao.rede
+            });
+            ui.mostrarFeedback(feedbackErro, "erro", descricao.rede
+                ? ERRO_REDE
+                : "Não foi possível atualizar a senha. Solicite um novo link de recuperação.");
+        } finally {
+            enviando = false;
+            ui.definirCarregando(botaoSalvarSenha, false);
+        }
+    });
+
+    async function iniciar() {
+        const callbackRecuperacao = await processarCallbackRecuperacao();
+        if (callbackRecuperacao) return;
+        mostrarMotivo();
+        verificarSessaoExistente().catch((falha) => {
+            const descricao = authService.descreverErro(falha);
+            diagnostico.registrar("login.erro", {
+                codigo: descricao.codigo,
+                status: descricao.status,
+                rede: descricao.rede,
+                papel: ""
+            });
+        });
+    }
+
+    iniciar().catch((falha) => {
         const descricao = authService.descreverErro(falha);
-        diagnostico.registrar("login.erro", {
+        diagnostico.registrar("recuperacao.callback-erro", {
             codigo: descricao.codigo,
             status: descricao.status,
-            rede: descricao.rede,
-            papel: ""
+            rede: descricao.rede
         });
+        limparURLRecuperacao();
+        modoNovaSenha.hidden = true;
+        modoLogin.hidden = false;
+        ui.mostrarFeedback(feedbackErro, "erro", ERRO_LINK_RECUPERACAO);
     });
 })();

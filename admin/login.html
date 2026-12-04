@@ -27,27 +27,71 @@
                 Entre com o e-mail e a senha cadastrados para você.
             </p>
 
-            <p class="feedback feedback--erro" id="login-erro" role="alert"></p>
+            <p class="feedback feedback--erro" id="login-erro" role="alert" aria-live="polite"></p>
 
-            <form class="formulario" id="form-login" novalidate>
-                <div class="campo">
-                    <label for="campo-email">E-mail <span class="obrigatorio">obrigatório</span></label>
-                    <input type="email" id="campo-email" name="email" autocomplete="username"
-                        placeholder="voce@conexoespolo1.org.br" required aria-describedby="erro-email">
-                    <p class="erro-campo" id="erro-email" role="alert"></p>
-                </div>
+            <section id="modo-login" aria-labelledby="titulo-login">
+                <h2 class="visualmente-oculto" id="titulo-login">Entrar no painel</h2>
+                <form class="formulario" id="form-login" novalidate>
+                    <div class="campo">
+                        <label for="campo-email">E-mail <span class="obrigatorio">obrigatório</span></label>
+                        <input type="email" id="campo-email" name="email" autocomplete="username"
+                            placeholder="voce@conexoespolo1.org.br" required aria-describedby="erro-email">
+                        <p class="erro-campo" id="erro-email" role="alert"></p>
+                    </div>
 
-                <div class="campo">
-                    <label for="campo-senha">Senha <span class="obrigatorio">obrigatório</span></label>
-                    <input type="password" id="campo-senha" name="senha" autocomplete="current-password"
-                        required aria-describedby="erro-senha">
-                    <p class="erro-campo" id="erro-senha" role="alert"></p>
-                </div>
+                    <div class="campo">
+                        <label for="campo-senha">Senha <span class="obrigatorio">obrigatório</span></label>
+                        <input type="password" id="campo-senha" name="senha" autocomplete="current-password"
+                            required aria-describedby="erro-senha">
+                        <p class="erro-campo" id="erro-senha" role="alert"></p>
+                    </div>
 
-                <div class="formulario__acoes">
-                    <button type="submit" class="btn btn--primario" id="entrar">Entrar</button>
-                </div>
-            </form>
+                    <div class="formulario__acoes">
+                        <button type="submit" class="btn btn--primario" id="entrar">Entrar</button>
+                        <button type="button" class="link-botao" id="abrir-recuperacao">Esqueci minha senha</button>
+                    </div>
+                </form>
+            </section>
+
+            <section id="modo-recuperacao" aria-labelledby="titulo-recuperacao" hidden>
+                <h2 class="login-tela__titulo-secundario" id="titulo-recuperacao">Recuperar senha</h2>
+                <p class="login-tela__texto-menor">Informe seu e-mail. Se houver uma conta, enviaremos um link para criar outra senha.</p>
+                <form class="formulario" id="form-recuperacao" novalidate>
+                    <div class="campo">
+                        <label for="campo-email-recuperacao">E-mail</label>
+                        <input type="email" id="campo-email-recuperacao" name="email-recuperacao" autocomplete="username"
+                            required aria-describedby="erro-email-recuperacao">
+                        <p class="erro-campo" id="erro-email-recuperacao" role="alert"></p>
+                    </div>
+                    <div class="formulario__acoes">
+                        <button type="submit" class="btn btn--primario" id="solicitar-recuperacao">Enviar link</button>
+                        <button type="button" class="btn btn--neutro" data-voltar-login>Voltar ao login</button>
+                    </div>
+                </form>
+            </section>
+
+            <section id="modo-nova-senha" aria-labelledby="titulo-nova-senha" hidden>
+                <h2 class="login-tela__titulo-secundario" id="titulo-nova-senha">Defina uma nova senha</h2>
+                <p class="login-tela__texto-menor">Escolha uma senha com pelo menos 8 caracteres.</p>
+                <form class="formulario" id="form-nova-senha" novalidate>
+                    <div class="campo">
+                        <label for="campo-nova-senha">Nova senha</label>
+                        <input type="password" id="campo-nova-senha" name="nova-senha" autocomplete="new-password"
+                            minlength="8" required aria-describedby="erro-nova-senha">
+                        <p class="erro-campo" id="erro-nova-senha" role="alert"></p>
+                    </div>
+                    <div class="campo">
+                        <label for="campo-confirmar-senha">Confirme a nova senha</label>
+                        <input type="password" id="campo-confirmar-senha" name="confirmar-senha" autocomplete="new-password"
+                            minlength="8" required aria-describedby="erro-confirmar-senha">
+                        <p class="erro-campo" id="erro-confirmar-senha" role="alert"></p>
+                    </div>
+                    <div class="formulario__acoes">
+                        <button type="submit" class="btn btn--primario" id="salvar-nova-senha">Salvar nova senha</button>
+                        <button type="button" class="btn btn--neutro" id="cancelar-nova-senha">Cancelar</button>
+                    </div>
+                </form>
+            </section>
 
             <a class="login-tela__voltar" href="../index.html">Voltar para o site público</a>
         </div>
