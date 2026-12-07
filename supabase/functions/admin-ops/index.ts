@@ -90,8 +90,20 @@ const MENSAGENS: Record<string, string> = {
   acao_invalida: "Operação desconhecida.",
 };
 
+/* Erros que chegam sem "hint": o banco devolve só o código SQL (por
+   exemplo 23505, quando o nome do curso já existe). Sem esta tabela o
+   painel mostraria "Não foi possível concluir a operação" e o
+   administrador não saberia o que corrigir. */
+const MENSAGENS_POR_CODIGO: Record<string, { mensagem: string; status: number }> = {
+  "23505": { mensagem: "Já existe um registro com este nome. Escolha outro.", status: 409 },
+  "23503": { mensagem: "Este registro está em uso e não pode ser alterado agora.", status: 409 },
+  "22P02": { mensagem: "Um dos valores enviados tem formato inválido.", status: 400 },
+  "22023": { mensagem: "Dados inválidos. Revise o formulário e tente de novo.", status: 400 },
+  "23514": { mensagem: "Este registro já existe.", status: 409 },
+};
+
 function traduzirErro(error: unknown): HttpError {
-  const codigo = (error as { hint?: string; code?: string }).hint
+  const codigo = (error as { hint?: string | null; code?: string }).hint
     ?? (error as { code?: string }).code
     ?? "";
   const mensagem = MENSAGENS[codigo];
@@ -102,6 +114,11 @@ function traduzirErro(error: unknown): HttpError {
       : codigo === "registro_inexistente" ? 404
       : 400;
     return new HttpError(status, mensagem, codigo);
+  }
+
+  const porCodigo = MENSAGENS_POR_CODIGO[codigo];
+  if (porCodigo) {
+    return new HttpError(porCodigo.status, porCodigo.mensagem, codigo);
   }
 
   console.error("[admin-ops] erro inesperado:", error);
@@ -177,18 +194,14 @@ async function confirmarSenha(email: string, senha: string, callerId: string): P
     throw new HttpError(401, "Senha incorreta. Confira e tente novamente.", "senha_incorreta");
   }
 
-  // Fecha a sessão temporária criada só para conferir a senha.
-  if (dados.access_token) {
-    await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
-      method: "POST",
-      headers: {
-        apikey: SERVICE_ROLE_KEY,
-        Authorization: `Bearer ${dados.access_token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ scope: "local" }),
-    }).catch(() => { /* a sessão temporária expira sozinha */ });
-  }
+  // NÃO fechamos a sessão usada para conferir a senha.
+  //
+  // Por quê: o grant "password" devolve a sessão do próprio usuário, e o
+  // logout do GoTrue acaba derrubando junto a sessão que o painel está
+  // usando. Com o logout aqui, o administrador era desconectado depois de
+  // CADA operação do painel — a conta continuava válida, mas a sessão do
+  // navegador morria (GET /auth/v1/user respondia 403).
+  // A sessão da conferência expira sozinha pelo tempo de vida padrão.
 }
 
 async function sha256Hex(texto: string): Promise<string> {
