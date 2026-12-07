@@ -202,7 +202,12 @@
 
     /* --------------------------------------------------------------- Ações */
 
-    async function executarAcao(acao, professor) {
+    async function executarAcao(acaoTela, professor) {
+        /* O botão da tabela manda "arquivar"/"reativar"/"excluir"; o banco
+           espera "professor" no nome da ação (arquivar_professor,
+           reativar_professor, excluir_professor). Sem esta tradução o
+           servidor responde "Operação desconhecida.". */
+        const acao = `${acaoTela}_professor`;
         const descricoes = {
             arquivar_professor: `Arquivar o professor ${professor.nome}`,
             reativar_professor: `Reativar o professor ${professor.nome}`,

@@ -347,7 +347,12 @@
 
     /* --------------------------------------------------------------- Ações */
 
-    async function executarAcao(acao, horario) {
+    async function executarAcao(acaoTela, horario) {
+        /* O botão da tabela manda "arquivar"/"reativar"/"excluir"; o banco
+           espera o tipo no nome da ação (arquivar_horario, reativar_horario,
+           excluir_horario). Sem esta tradução o servidor responde
+           "Operação desconhecida.". */
+        const acao = `${acaoTela}_horario`;
         const rotulo = ui.rotuloHorario(horario);
 
         const descricoes = {

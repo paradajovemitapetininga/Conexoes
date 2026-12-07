@@ -202,7 +202,12 @@
 
     /* --------------------------------------------------------------- Ações */
 
-    async function executarAcao(acao, categoria) {
+    async function executarAcao(acaoTela, categoria) {
+        /* O botão da tabela manda "arquivar"/"reativar"/"excluir"; o banco
+           espera "categoria" no nome da ação (arquivar_categoria,
+           reativar_categoria, excluir_categoria). Sem esta tradução o
+           servidor responde "Operação desconhecida.". */
+        const acao = `${acaoTela}_categoria`;
         const descricoes = {
             arquivar_categoria: `Arquivar a categoria ${categoria.nome}`,
             reativar_categoria: `Reativar a categoria ${categoria.nome}`,
