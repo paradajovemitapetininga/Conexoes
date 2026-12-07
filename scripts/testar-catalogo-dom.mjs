@@ -100,14 +100,10 @@ t("todos os cursos têm link 'Saiba mais' com o identificador", cartoes(doc).eve
 }));
 t("o link do curso com agendamento aponta para a página dele", cartoes(doc).some((c) => c.querySelector(".course-more").getAttribute("href") === "curso.html?c=violino"));
 t("NÃO existe mais a seção separada de agendamento", doc.querySelector("#oficinas-agendamento") === null && doc.querySelector("#workshop-list") === null);
-t("o cartão mostra a imagem do Storage com a versão", cartoes(doc).some((c) => {
-  const img = c.querySelector(".course-card-media img");
-  return img && img.getAttribute("src").includes("/storage/v1/object/public/catalogo-cursos/cursos/1/teatro.png") && img.getAttribute("src").includes("?v=");
-}));
-t("a imagem tem texto alternativo e largura/altura", (() => {
-  const img = doc.querySelector(".course-card-media img");
-  return img && img.getAttribute("alt") === "Foto do teatro" && img.getAttribute("width") === "640" && img.getAttribute("loading") === "lazy";
-})());
+t("NENHUM cartão mostra mais a imagem de capa (ela fica na página do curso)", cartoes(doc).every((c) => c.querySelector(".course-card-media img") === null));
+t("todo cartão tem a mesma estrutura (título, categoria, turmas e botão)", cartoes(doc).every((c) =>
+  !!c.querySelector("h4") && !!c.querySelector(".course-categoria") && !!c.querySelector(".course-more")
+));
 t("sem mensagem de erro no estado ok", doc.querySelector("#catalog-message").hidden);
 
 /* Filtro de período "noite": o Teatro tem uma turma à noite, então continua;

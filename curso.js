@@ -122,14 +122,17 @@
       '. Poderiam me orientar sobre a disponibilidade de horários?';
   }
 
-  /* Monta o botão grande de agendamento pelo WhatsApp. */
-  function botaoWhatsapp(nomeDoCurso, id) {
+  /* Prepara o botão de agendamento pelo WhatsApp.
+     O ícone e o texto já estão no HTML (curso.html): o JavaScript só troca o
+     endereço e o rótulo. Assim o botão nunca aparece como um retângulo
+     verde vazio, mesmo se este arquivo demorar a carregar. */
+  function botaoWhatsapp(nomeDoCurso, id, rotulo) {
     var link = elemento(id);
     if (!link) return;
-    var url = urlWhatsapp(mensagemAgendamento(nomeDoCurso));
-    link.href = url;
-    link.innerHTML = ICONE_WHATSAPP + '<span>AGENDAR PELO WHATSAPP</span>';
+    link.href = urlWhatsapp(mensagemAgendamento(nomeDoCurso));
     link.setAttribute('aria-label', 'Agendar pelo WhatsApp o curso ' + nomeDoCurso);
+    var texto = link.querySelector('span');
+    if (texto && rotulo) texto.textContent = rotulo;
   }
 
   function render(curso) {
@@ -217,8 +220,8 @@
       /* O botão fica perto do título e de novo na seção "Como participar?".
          Não há uma segunda cópia no fim da página: ali ele apareceria
           colado no de cima, parecendo um erro. */
-      botaoWhatsapp(titulo, 'curso-whatsapp');
-      botaoWhatsapp(titulo, 'curso-whatsapp-topo');
+      botaoWhatsapp(titulo, 'curso-whatsapp', 'AGENDAR PELO WHATSAPP');
+      botaoWhatsapp(titulo, 'curso-whatsapp-topo', 'Entrar em contato');
     } else {
       if (blocoHorarios) blocoHorarios.hidden = false;
       if (blocoAgendamento) blocoAgendamento.hidden = true;

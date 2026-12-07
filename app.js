@@ -149,15 +149,10 @@
 
     var partes = [];
 
-    if (curso.imagemUrl) {
-      partes.push(
-        '<div class="course-card-media">' +
-          '<img src="' + escapeHtml(curso.imagemUrl) + '"' +
-          ' alt="' + escapeHtml(curso.imagemAlt || '') + '"' +
-          ' width="640" height="360" loading="lazy" decoding="async">' +
-        '</div>'
-      );
-    }
+    /* O cartão é SEMPRE o mesmo: título e etiqueta de situação no topo,
+       categoria, descrição, turmas, tags e o botão "Saiba mais" embaixo.
+       A foto de capa fica na página do curso — no catálogo ela quebrava a
+       igualdade de altura entre os cartões. */
 
     /* Etiqueta de situação: vagas para os cursos com turma; agendamento para
        os demais. O texto vem do banco (status da turma). */
