@@ -1066,3 +1066,96 @@ textarea[aria-invalid="true"] {
         scroll-behavior: auto !important;
     }
 }
+
+/* =============================================================================
+   Formulário de curso (CMS, parte 2)
+   -----------------------------------------------------------------------------
+   O formulário foi dividido em grupos: informações principais, conteúdo,
+   informações complementares e cores do tema. Os grupos usam a mesma paleta
+   do restante do painel. */
+.grupo-campos {
+    border: 1px solid var(--linha);
+    border-radius: 12px;
+    padding: 16px 16px 4px;
+    margin: 0 0 18px;
+}
+.grupo-campos > legend {
+    padding: 0 8px;
+    font-size: .78rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--blue);
+}
+
+.campo--radio {
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+.campo--radio .rotulo-campo {
+    font-weight: 600;
+    padding: 0;
+}
+.opcoes { display: flex; gap: 18px; flex-wrap: wrap; }
+.opcao { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
+.opcao input { width: 20px; height: 20px; }
+
+.cores-curso {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 14px;
+}
+.campo--cor { gap: 8px; }
+.campo-cor { display: flex; align-items: center; gap: 10px; }
+.campo-cor input[type="color"] {
+    width: 54px;
+    height: 40px;
+    padding: 2px;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    background: var(--white);
+    cursor: pointer;
+}
+.campo-cor__texto {
+    font-family: var(--fonte-mono);
+    max-width: 110px;
+    min-height: 40px;
+}
+
+/* Pré-visualização da imagem antes de salvar */
+.previa-imagem {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-start;
+}
+.previa-imagem img {
+    width: 220px;
+    height: 130px;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--linha);
+    background: #f4f8fa;
+}
+.previa-imagem__acoes {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+/* Miniatura na listagem de cursos */
+.miniatura-curso {
+    display: block;
+    width: 72px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid var(--linha);
+    background: #f4f8fa;
+}
+.miniatura-vazia { font-size: .72rem; color: var(--muted); }
+.celula-curso-nome { display: block; font-weight: 700; }
+.contagem-vazia { font-size: .8rem; color: var(--muted); }

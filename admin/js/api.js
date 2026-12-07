@@ -19,6 +19,12 @@ const api = (function () {
 
     const FUNCAO_OPERACOES = "admin-ops";
     const FUNCAO_USUARIOS = "admin-usuarios";
+    const FUNCAO_MIDIA = "admin-midia";
+
+    /* Bucket público das imagens dos cursos. O caminho fica no banco
+       (oficinas.imagem_path); a URL é montada aqui para a miniatura da
+       listagem e para a pré-visualização do formulário. */
+    const BUCKET_IMAGENS = "catalogo-cursos";
 
     const cliente = () => window.supabaseClient;
 
@@ -94,14 +100,47 @@ const api = (function () {
 
     /* ------------------------------------------------------------- Leituras */
 
+    /**
+     * Lista os cursos com o conteúdo do CMS e a contagem de horários ativos.
+     * @returns {Promise<Array>} cursos com total_horarios e imagem_url
+     */
     async function listarCursos() {
         const { data, error } = await cliente()
             .from("oficinas")
-            .select("id,nome,descricao,categoria_id,slug,ativo, categorias(id,nome)")
+            .select("id,nome,slug,ativo,categoria_id,descricao,descricao_curta,publico_alvo,faixa_etaria,"
+                + "diferencial,o_que_levar,objetivos,orientacoes,imagem_path,imagem_alt,exige_agendamento,"
+                + "cor_destaque,cor_periodo,cor_vagas,cor_vagas_destaque, categorias(id,nome)")
             .order("nome", { ascending: true });
 
         if (error) throw erroDeLeitura(error, "Não foi possível carregar os cursos.");
-        return data ?? [];
+
+        /* Contagem de horários ativos por curso: uma consulta leve à parte,
+           para a listagem mostrar "3 turmas" sem trazer cada horário. */
+        const { data: horarios, error: erroHorarios } = await cliente()
+            .from("horarios")
+            .select("oficina_id")
+            .eq("ativo", true);
+
+        if (erroHorarios) throw erroDeLeitura(erroHorarios, "Não foi possível carregar os horários.");
+
+        const contagem = new Map();
+        (horarios ?? []).forEach((horario) => {
+            contagem.set(horario.oficina_id, (contagem.get(horario.oficina_id) ?? 0) + 1);
+        });
+
+        return (data ?? []).map((curso) => ({
+            ...curso,
+            total_horarios: contagem.get(curso.id) ?? 0,
+            imagem_url: urlImagem(curso.imagem_path)
+        }));
+    }
+
+    /** URL pública da imagem de um curso (bucket público do Storage). */
+    function urlImagem(caminho) {
+        const limpo = String(caminho ?? "").trim();
+        if (!limpo) return "";
+        const partes = limpo.split("/").map(encodeURIComponent).join("/");
+        return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET_IMAGENS}/${partes}`;
     }
 
     async function listarHorarios() {
@@ -180,6 +219,47 @@ const api = (function () {
         return resposta?.dados ?? resposta;
     }
 
+    /* -------------------------------------------------------------- Mídia */
+
+    /**
+     * Envia a imagem de um curso.
+     * O arquivo é conferido e gravado no servidor (tamanho, formato real pelo
+     * cabeçalho do arquivo, nome seguro). O servidor atualiza o registro do
+     * curso e só então apaga a imagem anterior.
+     *
+     * @param {string|number} cursoId
+     * @param {{ nome: string, tipo: string, base64: string }} arquivo
+     * @param {string} senha senha do administrador (reautenticação)
+     */
+    async function enviarImagem(cursoId, arquivo, senha) {
+        const resposta = await invocar(FUNCAO_MIDIA, {
+            acao: "enviar",
+            senha,
+            curso_id: cursoId,
+            arquivo: {
+                nome: arquivo.nome,
+                tipo: arquivo.tipo,
+                conteudo_base64: arquivo.base64
+            }
+        });
+        return resposta?.dados ?? resposta;
+    }
+
+    /**
+     * Remove a imagem de um curso: limpa o caminho no registro e apaga o
+     * arquivo do bucket.
+     * @param {string|number} cursoId
+     * @param {string} senha senha do administrador (reautenticação)
+     */
+    async function removerImagem(cursoId, senha) {
+        const resposta = await invocar(FUNCAO_MIDIA, {
+            acao: "remover",
+            senha,
+            curso_id: cursoId
+        });
+        return resposta?.dados ?? resposta;
+    }
+
     /* ------------------------------------------------- Usuários do painel */
 
     async function listarUsuarios({ pagina = 1, porPagina = 20 } = {}) {
@@ -221,6 +301,9 @@ const api = (function () {
     return Object.freeze({
         listarCursos,
         listarHorarios,
+        urlImagem,
+        enviarImagem,
+        removerImagem,
         listarCategorias,
         listarProfessores,
         listarAuditoria,
