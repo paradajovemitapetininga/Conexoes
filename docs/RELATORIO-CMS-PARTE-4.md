@@ -73,6 +73,28 @@ no banco chega ao navegador:
 
 Ou seja: **publicar um curso no painel muda o site aberto, sem novo deploy.**
 
+## Publicação (feita)
+
+| Item | Estado |
+|---|---|
+| Branch | `feat/cms-partes-2-4` (95 arquivos, conferidos byte a byte contra a árvore do repositório) |
+| Pull Request | [#16 — CMS (Partes 2 a 4)](https://github.com/paradajovemitapetininga/Conexoes/pull/16), **mergear por ele** (nada foi direto na `main`) |
+| Site | `https://conexoes-polo1.vercel.app` já está na nova versão (o `curso-conteudo.js` antigo responde 404) |
+
+Depois do merge, a suíte de navegador foi rodada **contra o site publicado**:
+**34/34** (o painel administrativo abre, a CSP não bloqueia nenhum recurso e o
+catálogo, os filtros, a página do curso e o botão do WhatsApp funcionam no
+domínio real).
+
+### Ajustes publicados depois do primeiro deploy
+
+- A **CSP do painel** valia para `/admin/index.html` e `/admin/cursos.html`, mas
+  **não** para `/admin/` — o caminho que a pessoa realmente digita. O padrão do
+  `vercel.json` passou de `/admin/:path*` para `/admin(/.*)?`, que cobre as
+  duas formas. (Conferido no site publicado antes e depois.)
+- O botão de agendamento perto do título, o contraste do botão e o alinhamento
+  dos cartões entraram juntos nesse mesmo ajuste.
+
 ## Defeitos achados nos testes e corrigidos
 
 1. **O painel não conseguia criar horário** em produção (restrição de `status`,
@@ -98,19 +120,22 @@ Ou seja: **publicar um curso no painel muda o site aberto, sem novo deploy.**
 
 ## NÃO verificado
 
-- **O painel não foi aberto no navegador.** O caminho do painel foi testado pela
-  API que ele usa, mas a tela (pré-visualização da imagem, miniatura, agrupamento
-  do formulário) não foi conferida por um revisor humano.
+- **O painel não foi aberto com login.** A tela de login abre no site publicado
+  e a CSP não bloqueia nada, mas **entrar com uma conta de administrador e usar
+  o formulário** continua sendo conferência humana (o caminho da API foi testado
+  de ponta a ponta: 46/46).
 - **O teste de usuário com papel `editor`** (gere conteúdo, mas não gerencia
   contas) não foi exercitado de ponta a ponta.
 - **A trilha de auditoria** (`admin_auditoria`) não tem teste automatizado.
 - **O Realtime foi provado com o cliente de um script**, não com o navegador do
   site aberto: o código do site assina as mesmas 4 tabelas, mas o desenho
   automático da grade a partir do evento não foi observado no Chromium.
-- Não há teste de carga, nem de comportamento com many conexões simultâneas.
+- Não há teste de carga, nem de comportamento com muitas conexões simultâneas.
 - A **imagem nova** no navegador pode demorar alguns segundos para trocar: o site
   usa `?v=<atualizado_em>` no endereço da imagem, mas o CDN do Storage pode
   servir a versão anterior por um curto tempo.
+- O site público segue **sem CSP** (a do painel é só do painel, como pede o
+  projeto original); não foi acrescentada CSP global.
 
 ## Depende de execução manual
 
