@@ -1,15 +1,17 @@
 /* =============================================================================
    dados.js — dados e utilitários compartilhados
    Consumido por app.js (catálogo) e curso.js (página de curso).
-   Mantém em um único lugar a lista local de referência, as regras de status
-   de vagas e a consulta de leitura ao Supabase.
    -----------------------------------------------------------------------------
-   Fonte de verdade
-     O banco (Supabase) é a fonte de verdade do catálogo: o painel administrativo
-     escreve nas tabelas `horarios`, `oficinas`, `categorias` e `professores` e
-     o site público lê exatamente os mesmos registros. A lista local abaixo é
-     apenas a rede de segurança usada quando o Supabase está indisponível —
-     nenhuma informação é inventada.
+   Fonte de verdade (CMS, parte 1)
+     • A tabela `oficinas` é a fonte principal dos cursos: um curso publicado
+       aparece no site mesmo sem nenhum horário cadastrado.
+     • A tabela `horarios` guarda só os horários, ligados ao curso por
+       `oficina_id`.
+     • Não existe mais lista local de reserva: se o banco falhar, o site diz
+       qual foi a falha (conexão, permissão, migration pendente, consulta) em
+       vez de exibir dados antigos como se fossem o catálogo atual.
+     • Nenhum nome de curso é tratado de forma especial no código. Quem exige
+       agendamento é definido pelo campo `oficinas.exige_agendamento`.
    ============================================================================= */
 
 /* --- Configuração do site ------------------------------------------------ */
@@ -32,22 +34,17 @@ function cliente() {
   return clienteSupabase;
 }
 
+
 /* --- Status de vagas ------------------------------------------------------ */
-/* Atualize os valores abaixo quando a instituição confirmar as vagas. */
-const STATUS_OVERRIDES = {
-  // Exemplo: 'teatro|manhã|segunda-feira': 'Últimas vagas'
-};
+/* Valor mostrado quando o horário não tem status cadastrado no banco. */
 const DEFAULT_STATUS = 'Vagas disponíveis';
 
-/* --- Oficinas com agendamento via WhatsApp (sem horários no banco) ------- */
-const BOOKING_WORKSHOPS = ['Violino', 'Informática', 'Flauta'];
+/* Mensagem exibida quando o curso está publicado mas não tem horários. */
+const MENSAGEM_SEM_HORARIOS = 'Horários em atualização. Consulte a unidade para mais informações.';
 
-/* --- Catálogo local de referência (fallback quando o Supabase falha) ------ */
-const courses = [
-  ['Teatro','Cultura e Artes','manhã','segunda-feira','8h–9h','Silvina'],['Alongamento Danjeon','Esporte e Lazer','manhã','segunda-feira','8h–9h','Marcos'],['Alongamento','Esporte e Lazer','manhã','quinta-feira','8h30–9h30','Renato'],['Hapkido','Esporte e Lazer','manhã','segunda-feira','9h–10h','Marcos'],['Desenho','Educação e Conhecimento','manhã','quarta-feira','9h–10h','Grazi'],['Musicalização','Educação e Conhecimento','manhã','quinta-feira','9h–10h','Seme'],['Dança / Jazz iniciante','Esporte e Lazer','manhã','quinta-feira','9h30–10h30','Renato'],['Capoeira','Esporte e Lazer','manhã','quarta-feira','10h–11h','Grazi'],['Violão juvenil e adulto iniciante','Educação e Conhecimento','manhã','quinta-feira','10h–11h','Seme'],['Tênis de mesa','Esporte e Lazer','manhã','quarta-feira','10h–12h','Felipe'],['Jazz intermediário','Esporte e Lazer','manhã','quinta-feira','10h30–11h30','Renato'],['Sapateado juvenil e adulto','Cultura e Artes','manhã','quinta-feira','10h45','Renato'],
-  ['Tênis de mesa iniciante','Esporte e Lazer','tarde','segunda-feira','14h–15h','Guilherme Correa'],['Desenho','Educação e Conhecimento','tarde','quarta-feira','14h–15h','Grazi'],['Musicalização','Educação e Conhecimento','tarde','quinta-feira','14h–15h','Seme'],['Tênis de mesa','Esporte e Lazer','tarde','sexta-feira','14h30–15h30','Felipe'],['Bateria','Educação e Conhecimento','tarde','terça-feira','14h–15h','Caldana'],['Tênis de mesa iniciante','Esporte e Lazer','tarde','quinta-feira','14h–15h','Guilherme Correa'],['Violão iniciante infantil','Educação e Conhecimento','tarde','segunda-feira','14h–15h','Fábio'],['Tênis de mesa','Esporte e Lazer','tarde','terça-feira','14h–16h','Felipe'],['Ballet','Cultura e Artes','tarde','quinta-feira','14h–15h','Carolina','4 a 5 anos'],['Coral','Cultura e Artes','tarde','segunda-feira','15h–16h','Silvia'],['Xadrez','Educação e Conhecimento','tarde','terça-feira','15h–16h','Fernando'],['Violão iniciante infantil','Educação e Conhecimento','tarde','segunda-feira','15h–16h','Seme'],['Violão iniciante juvenil','Educação e Conhecimento','tarde','segunda-feira','15h–16h','Fábio'],['Bateria','Educação e Conhecimento','tarde','segunda-feira','15h–16h','Caldana'],['Futebol Kids','Esporte e Lazer','tarde','quinta-feira','15h–16h','Guilherme Correa'],['Futebol Kids','Esporte e Lazer','tarde','segunda-feira','15h–16h','Guilherme Correa'],['Artesanato','Cultura e Artes','tarde','terça-feira','15h–16h','Silvia'],['Ballet','Cultura e Artes','tarde','quinta-feira','14h–15h','Carolina','6 a 10 anos'],['Teatro','Cultura e Artes','tarde','segunda-feira','15h–16h','Silvina'],['Coral','Cultura e Artes','tarde','segunda-feira','16h–17h','Silvia'],['Futebol masc.','Esporte e Lazer','tarde','terça-feira','16h–17h','Guilherme Correa'],['Desenho','Educação e Conhecimento','tarde','quarta-feira','16h–17h','Grazi'],['Violão intermediário / avançado','Educação e Conhecimento','tarde','quinta-feira','16h–17h','Seme'],['Violão','Educação e Conhecimento','tarde','sexta-feira','16h–17h','Fábio'],['Abadá Capoeira','Esporte e Lazer','tarde','terça-feira','16h–17h','Negão'],['Hapkido','Esporte e Lazer','tarde','quarta-feira','16h–17h','Marcos'],['Jazz infantojuvenil','Esporte e Lazer','tarde','quinta-feira','16h–17h','Carolina'],['Tênis de mesa','Esporte e Lazer','tarde','sexta-feira','16h30–18h30','Felipe'],['Teatro','Cultura e Artes','tarde','segunda-feira','16h–17h','Silvina'],['Bateria','Educação e Conhecimento','tarde','segunda-feira','16h–17h','Caldana'],['Artesanato','Cultura e Artes','tarde','terça-feira','16h–17h','Silvia'],['Coral','Cultura e Artes','tarde','segunda-feira','17h–18h','Silvia'],['Futebol masc.','Esporte e Lazer','tarde','terça-feira','17h–18h','Guilherme Correa'],['Desenho','Educação e Conhecimento','tarde','quarta-feira','17h–18h','Grazi'],['Fanfarra','Cultura e Artes','tarde','quinta-feira','17h–18h','Seme'],['Violão','Educação e Conhecimento','tarde','sexta-feira','17h–18h','Fábio'],['Bateria','Educação e Conhecimento','tarde','sexta-feira','17h–18h','Caldana'],['Ballet juvenil adulto','Cultura e Artes','tarde','sexta-feira','17h–18h','Carolina'],['Artesanato','Cultura e Artes','tarde','sexta-feira','17h–18h','Silvia'],['Inglês','Educação e Conhecimento','tarde','quinta-feira','17h–18h','Daniele'],['Tênis de mesa','Esporte e Lazer','tarde','quinta-feira','17h–20h','Felipe'],
-  ['Teatro juvenil adulto','Cultura e Artes','noite','segunda-feira','18h–19h','Silvina'],['Artesanato infantil','Cultura e Artes','noite','segunda-feira','18h–19h','Silvia'],['Desenho','Educação e Conhecimento','noite','quarta-feira','18h–19h','Grazi'],['Musicalização','Educação e Conhecimento','noite','quinta-feira','18h–19h','Seme'],['Violão','Educação e Conhecimento','noite','sexta-feira','18h–19h','Fábio'],['Bateria','Educação e Conhecimento','noite','sexta-feira','18h–19h','Caldana'],['Inglês','Educação e Conhecimento','noite','sexta-feira','18h–19h','Daniele'],['Alongamento','Esporte e Lazer','noite','terça-feira','18h–19h','Leandro'],['Ballet','Cultura e Artes','noite','terça-feira','18h–19h','Carolina','4 a 5 anos'],['Xadrez','Educação e Conhecimento','noite','terça-feira','18h–19h','Fernando'],['Bateria','Educação e Conhecimento','noite','terça-feira','19h–19h30','Caldana'],['Xadrez','Educação e Conhecimento','noite','quarta-feira','19h–20h','Fernando'],['Expressão corporal adulto','Cultura e Artes','noite','quinta-feira','19h–20h','Carolina'],
-].map(([name,category,period,day,time,instructor,age])=>({name,category,period,day,time,instructor,age}));
+/* Texto exibido nos cursos que funcionam mediante agendamento. */
+const MENSAGEM_AGENDAMENTO = 'Esta atividade funciona mediante agendamento. Entre em contato com nossa equipe pelo WhatsApp para consultar a disponibilidade e combinar um horário.';
+
 
 /* --- Utilitários de texto e slug ----------------------------------------- */
 /* Normaliza um texto para usar em URLs (sem acentos, espaços ou barras). */
@@ -64,12 +61,28 @@ const courseSlug = (course) => {
   return slug(typeof course === 'string' ? course : (course && course.name) || '');
 };
 
-const isBookingWorkshop = (name) => /^(violino|informatica|flauta)(?:\b|$)/i.test(String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
 
 function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])); }
 
+/* --- Imagens do Storage --------------------------------------------------- */
+/* As imagens dos cursos ficam no bucket público "catalogo-cursos". O banco
+   guarda o CAMINHO (oficinas.imagem_path); a URL é montada aqui.
+   A "?v=" com a data de atualização troca a imagem no navegador sem que
+   ninguém precise apagar o cache manualmente. */
+const BUCKET_IMAGENS = 'catalogo-cursos';
+const URL_STORAGE = SUPABASE_URL + '/storage/v1/object/public/' + BUCKET_IMAGENS + '/';
+
+/* Monta a URL pública de uma imagem. Devolve '' quando o curso não tem imagem. */
+function urlImagem(caminho, versao) {
+  const limpo = String(caminho ?? '').trim();
+  if (!limpo) return '';
+  const partes = limpo.split('/').map(encodeURIComponent).join('/');
+  const base = URL_STORAGE + partes;
+  return versao ? base + '?v=' + encodeURIComponent(versao) : base;
+}
+
 /* --- Status de vagas ------------------------------------------------------ */
-function statusFor(course) { if (course.status) return course.status; const key = `${slug(course.name)}|${course.period}|${course.day}`; return STATUS_OVERRIDES[key] || DEFAULT_STATUS; }
+function statusFor(course) { return (course && course.status) || DEFAULT_STATUS; }
 function statusClass(status) { return status.toLowerCase().includes('lotad') ? 'status-full' : status.toLowerCase().includes('últ') ? 'status-last' : 'status-open'; }
 
 /* --- Contraste (WCAG 2.2 AA) ---------------------------------------------- */
@@ -140,93 +153,228 @@ function periodoDaLinha(row) {
   if (!Number.isFinite(hour)) return 'horário não informado';
   return hour < 12 ? 'manhã' : hour < 18 ? 'tarde' : 'noite';
 }
-/* Converte uma linha de "horarios" no mesmo formato usado pelo catálogo. */
-function normalizarHorario(row) {
-  const oficina = row.oficinas || {};
-  const professor = row.professores || {};
-  const inicio = formatarHora(row.hora_inicio), fim = formatarHora(row.hora_fim);
+
+/* --- Normalização das linhas do banco (CMS) ------------------------------- */
+const textoOuVazio = (valor) => String(valor ?? '').trim();
+
+/* Converte uma linha de "oficinas" no formato usado pelo site.
+   Tudo o que aparece na página do curso vem daqui: o banco é a fonte de
+   verdade e nenhum nome de curso é tratado de forma especial no código. */
+function normalizarOficina(row) {
+  const caminho = textoOuVazio(row.imagem_path);
+  const versao = row.atualizado_em || '';
   return {
     id: row.id,
-    oficinaId: oficina.id || row.oficina_id || null,
+    slug: textoOuVazio(row.slug) || slug(row.nome),
+    name: textoOuVazio(row.nome) || 'Atividade',
+    category: normalizarCategoria(row.categorias && row.categorias.nome),
+    categoryId: row.categoria_id || null,
+    descricaoCurta: textoOuVazio(row.descricao_curta),
+    descricao: textoOuVazio(row.descricao),
+    objetivos: textoOuVazio(row.objetivos),
+    orientacoes: textoOuVazio(row.orientacoes),
+    publico: textoOuVazio(row.publico_alvo),
+    faixaEtaria: textoOuVazio(row.faixa_etaria),
+    diferencial: textoOuVazio(row.diferencial),
+    oQueLevar: textoOuVazio(row.o_que_levar),
+    imagemPath: caminho,
+    imagemAlt: textoOuVazio(row.imagem_alt),
+    imagemUrl: urlImagem(caminho, versao),
+    exigeAgendamento: row.exige_agendamento === true,
+    cores: {
+      destaque: textoOuVazio(row.cor_destaque),
+      periodo: textoOuVazio(row.cor_periodo),
+      vagas: textoOuVazio(row.cor_vagas),
+      vagasDestaque: textoOuVazio(row.cor_vagas_destaque)
+    },
+    atualizadoEm: versao,
+    horarios: []
+  };
+}
+
+/* Converte uma linha de "horarios" no formato usado pelo site. */
+function normalizarHorario(row) {
+  const professor = row.professores || {};
+  const inicio = formatarHora(row.hora_inicio), fim = formatarHora(row.hora_fim);
+  /* Quando o fim é igual ao início, a turma não tem hora de término
+     informada: mostra um horário único em vez de "10h45–10h45". */
+  const tempo = inicio && fim
+    ? (inicio === fim ? inicio : `${inicio}–${fim}`)
+    : (inicio || fim || 'Horário não informado');
+  return {
+    id: row.id,
+    oficinaId: row.oficina_id,
     professorId: professor.id || row.professor_id || null,
-    name: oficina.nome || row.nome || 'Atividade',
-    category: normalizarCategoria(oficina.categorias?.nome || row.categoria),
     period: periodoDaLinha(row),
     day: nomeDia(row.dia_semana),
-    time: inicio && fim ? `${inicio}–${fim}` : inicio || fim || 'Horário não informado',
-    instructor: professor.nome || row.professor || '—',
-    age: oficina.faixa_etaria || row.faixa_etaria || '',
-    status: row.status || '',
-    observacao: row.observacao || '',
-    /* Descrição e identificador vêm do banco: o painel pode atualizá-los
-       e o site reflete a mudança sem precisar publicar uma nova versão. */
-    descricao: oficina.descricao || '',
-    slug: oficina.slug || courseSlug(oficina.nome || row.nome || ''),
+    diaNumero: Number(row.dia_semana),
+    horaInicio: row.hora_inicio || '',
+    time: tempo,
+    instructor: professor.nome || '—',
+    status: textoOuVazio(row.status),
+    observacao: textoOuVazio(row.observacao),
+    faixaEtaria: textoOuVazio(row.faixa_etaria),
     ativo: row.ativo !== false
   };
 }
 
-/* --- Consulta de horários no Supabase ------------------------------------ */
-/* Vira falso quando o banco ainda não tem as colunas novas (antes da
-   migration do slug). */
-let colunasCompletasDisponiveis = true;
+/* Agrupa os horários por oficina_id e devolve os cursos com seus horários.
+   Horários de cursos que não estão na lista (arquivados) são ignorados. */
+function montarCatalogo(linhasOficinas, linhasHorarios) {
+  const porId = new Map();
+  (linhasOficinas || []).map(normalizarOficina).forEach(oficina => porId.set(oficina.id, oficina));
+  (linhasHorarios || []).map(normalizarHorario).filter(h => h.ativo).forEach(horario => {
+    const oficina = porId.get(horario.oficinaId);
+    if (oficina) oficina.horarios.push(horario);
+  });
+  const ordemDia = h => (Number.isFinite(h.diaNumero) ? h.diaNumero : 99);
+  porId.forEach(oficina => oficina.horarios.sort((a, b) =>
+    ordemDia(a) - ordemDia(b) || String(a.horaInicio).localeCompare(String(b.horaInicio))));
+  return Array.from(porId.values()).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
 
-/* Busca os horários públicos. Sempre devolve {cursos, origem, aviso}:
-   - cursos: lista normalizada (vinda do banco ou o catálogo local);
-   - origem: 'supabase' | 'local';
-   - aviso: mensagem opcional para exibir quando o fallback local foi usado. */
-async function buscarHorarios() {
-  if (!window.supabase || !window.supabase.createClient) {
-    return {
-      cursos: courses,
-      origem: 'local',
-      aviso: 'Não foi possível carregar o Supabase. Exibindo o catálogo de referência local.'
-    };
-  }
+/* --- WhatsApp ------------------------------------------------------------- */
+/* O número do WhatsApp vive SÓ na configuração central
+   (assets/js/site-config.js). Nenhum outro arquivo do site repete o número:
+   quem troca o número na configuração troca em todo o lugar. */
+function numeroWhatsapp() {
+  return ((CONFIG.whatsapp && CONFIG.whatsapp.numero) || '').replace(/[^0-9]/g, '');
+}
+
+/* Monta o link do WhatsApp com a mensagem inicial já preenchida. */
+function urlWhatsapp(texto) {
+  const numero = numeroWhatsapp();
+  if (!numero) return '';
+  return 'https://wa.me/' + numero + (texto ? '?text=' + encodeURIComponent(texto) : '');
+}
+
+/* --- Auxiliares do catálogo (um cartão por curso) ------------------------- */
+
+/* Status do curso: o mais restritivo entre as turmas.
+   "Vagas esgotadas" tem prioridade sobre "Últimas vagas", que tem prioridade
+   sobre "Vagas disponíveis" — o cartão nunca parece mais disponível do que a
+   turma mais urgente. */
+function statusDoCurso(curso) {
+  const lista = ((curso && curso.horarios) || [])
+    .map(h => String(h.status || '').trim())
+    .filter(Boolean);
+  if (!lista.length) return DEFAULT_STATUS;
+  const esgotado = lista.find(s => /lotad|esgotad/i.test(s));
+  if (esgotado) return esgotado;
+  const ultimas = lista.find(s => /\u00falt|ult/i.test(s));
+  if (ultimas) return ultimas;
+  return lista[0];
+}
+
+/* Professores do curso, sem repetir (a ordem é a dos horários). */
+function professoresDoCurso(curso) {
+  const nomes = [];
+  ((curso && curso.horarios) || []).forEach(h => {
+    if (h.instructor && h.instructor !== '\u2014' && nomes.indexOf(h.instructor) === -1) {
+      nomes.push(h.instructor);
+    }
+  });
+  return nomes;
+}
+
+/* --- Estados da consulta ---------------------------------------------------- */
+const MENSAGENS_CATALOGO = {
+  vazio: 'Ainda não há cursos publicados no momento. Volte em breve ou consulte a unidade.',
+  conexao: 'Não foi possível conectar ao servidor do catálogo. Verifique a sua internet e tente novamente.',
+  permissao: 'O servidor recusou a leitura do catálogo (erro de permissão). A equipe técnica precisa revisar as políticas de acesso.',
+  migracao: 'O banco de dados ainda não foi atualizado para esta versão do site. A equipe técnica precisa aplicar a migration pendente.',
+  consulta: 'Ocorreu um erro ao consultar o catálogo. Tente novamente em instantes.'
+};
+
+/* Classifica a falha para mostrar a mensagem certa (e não esconder o problema). */
+function classificarErro(erro) {
+  const texto = [erro && erro.message, erro && erro.details, erro && erro.hint].filter(Boolean).join(' ');
+  const codigo = String((erro && erro.code) || '');
+  const status = Number(erro && erro.status);
+  if (codigo === '42703' || codigo === 'PGRST204' || codigo === 'PGRST200'
+      || /column .* does not exist|could not find .* column|could not find a relationship/i.test(texto)) return 'migracao';
+  if (codigo === '42501' || status === 401 || status === 403
+      || /permission denied|row-level security|not authorized|invalid api key|jwt/i.test(texto)) return 'permissao';
+  if ((erro && erro.name === 'TypeError') || status === 0
+      || /failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(texto)) return 'conexao';
+  return 'consulta';
+}
+
+/* --- Consulta do catálogo no Supabase ------------------------------------- */
+const COLUNAS_OFICINAS = 'id,nome,slug,descricao_curta,descricao,objetivos,orientacoes,publico_alvo,faixa_etaria,diferencial,o_que_levar,imagem_path,imagem_alt,exige_agendamento,ativo,atualizado_em,categorias(id,nome)';
+const COLUNAS_HORARIOS = 'id,oficina_id,professor_id,dia_semana,hora_inicio,hora_fim,status,observacao,faixa_etaria,ativo,professores(id,nome)';
+
+/* Busca o catálogo público. Sempre devolve:
+   { estado, mensagem, oficinas, linhas, agendamento, erro }
+   estado: 'ok' | 'vazio' | 'conexao' | 'permissao' | 'migracao' | 'consulta'
+   Em qualquer estado diferente de 'ok' a lista vem vazia: nunca há dados
+   antigos no lugar dos dados do banco. */
+async function buscarCatalogo() {
+  const falha = (estado, erro) => ({
+    estado, mensagem: MENSAGENS_CATALOGO[estado], oficinas: [], linhas: [], agendamento: [], erro: erro || null
+  });
   try {
     const db = cliente();
-    if (!db) throw new Error('Supabase indisponível');
+    if (!db) return falha('conexao', new Error('Biblioteca do Supabase indisponível'));
+    const [resOficinas, resHorarios] = await Promise.all([
+      db.from('oficinas').select(COLUNAS_OFICINAS).eq('ativo', true).order('nome'),
+      db.from('horarios').select(COLUNAS_HORARIOS).eq('ativo', true).order('dia_semana')
+    ]);
+    const erro = resOficinas.error || resHorarios.error;
+    if (erro) throw erro;
 
-    /* Consulta completa (com slug e descrição, usados pelo painel).
-       Se o banco ainda não tiver essas colunas — antes de aplicar a
-       migration — o site refaz a consulta no formato antigo, em vez de
-       ficar sem catálogo. A escolha fica memorizada, para não repetir a
-       requisição que falha a cada recarga. */
-    const colunas = 'id,dia_semana,hora_inicio,hora_fim,status,observacao,ativo,oficina_id,professor_id,oficinas(id,nome,slug,descricao,categorias(nome)),professores(id,nome)';
-    const colunasAntigas = 'dia_semana,hora_inicio,hora_fim,status,oficinas(nome,categorias(nome)),professores(nome)';
+    const oficinas = montarCatalogo(resOficinas.data, resHorarios.data);
+    if (!oficinas.length) return falha('vazio');
+    return { estado: 'ok', mensagem: '', oficinas, erro: null };
+  } catch (erro) {
+    console.error('Falha ao carregar o catálogo do Supabase:', erro);
+    return falha(classificarErro(erro), erro);
+  }
+}
 
-    let { data, error } = colunasCompletasDisponiveis
-      ? await db.from('horarios').select(colunas).order('dia_semana')
-      : await db.from('horarios').select(colunasAntigas).order('dia_semana');
+/* Carrega UM curso (e os horários dele) pelo identificador.
+   A página do curso usa esta função: não precisa baixar o catálogo inteiro.
+   Devolve { estado, mensagem, curso, erro } com os mesmos estados do catálogo:
+   'ok' | 'vazio' (não existe) | 'conexao' | 'permissao' | 'migracao' | 'consulta'. */
+async function buscarCurso(slugAlvo) {
+  const falha = (estado, erro) => ({
+    estado, mensagem: MENSAGENS_CATALOGO[estado], curso: null, erro: erro || null
+  });
+  const alvo = String(slugAlvo || '').trim();
+  if (!alvo) return falha('vazio');
 
-    if (error && colunasCompletasDisponiveis && /does not exist|column/i.test(String(error.message || ''))) {
-      /* O banco ainda não tem as colunas novas (migration não aplicada):
-         refaz a consulta no formato antigo e não repete a tentativa. */
-      console.info('Consulta completa indisponível; usando o formato compatível.', error.message);
-      colunasCompletasDisponiveis = false;
-      const alternativa = await db.from('horarios').select(colunasAntigas).order('dia_semana');
-      data = alternativa.data;
-      error = alternativa.error;
-    }
-    if (error) throw error;
-    const horarios = (data || [])
-      .map(normalizarHorario)
-      .filter(item => item.name && item.ativo && !isBookingWorkshop(item.name));
-    if (horarios.length) {
-      return { cursos: horarios, origem: 'supabase', aviso: '' };
-    }
-    return {
-      cursos: courses,
-      origem: 'local',
-      aviso: 'O Supabase respondeu, mas não há horários públicos visíveis no momento. Exibindo o catálogo de referência local. Verifique se há registros em “horarios” e se a política de leitura pública permite acessá-los.'
-    };
-  } catch (error) {
-    console.error('Falha ao carregar horários do Supabase:', error);
-    return {
-      cursos: courses,
-      origem: 'local',
-      aviso: 'Não foi possível consultar os horários no Supabase. Exibindo o catálogo de referência local; confira a configuração da tabela e as permissões de leitura.'
-    };
+  try {
+    const db = cliente();
+    if (!db) return falha('conexao', new Error('Biblioteca do Supabase indisponível'));
+
+    const resOficina = await db.from('oficinas')
+      .select(COLUNAS_OFICINAS)
+      .eq('ativo', true)
+      .eq('slug', alvo)
+      .maybeSingle();
+
+    if (resOficina.error) throw resOficina.error;
+    if (!resOficina.data) return falha('vazio');
+
+    const oficina = normalizarOficina(resOficina.data);
+
+    const resHorarios = await db.from('horarios')
+      .select(COLUNAS_HORARIOS)
+      .eq('oficina_id', oficina.id)
+      .eq('ativo', true)
+      .order('dia_semana');
+
+    if (resHorarios.error) throw resHorarios.error;
+
+    const horarios = (resHorarios.data || []).map(normalizarHorario).filter(h => h.ativo);
+    horarios.sort((a, b) =>
+      (a.diaNumero - b.diaNumero) || String(a.horaInicio).localeCompare(String(b.horaInicio)));
+    oficina.horarios = horarios;
+
+    return { estado: 'ok', mensagem: '', curso: oficina, erro: null };
+  } catch (erro) {
+    console.error('Falha ao carregar o curso no Supabase:', erro);
+    return falha(classificarErro(erro), erro);
   }
 }
 

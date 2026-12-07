@@ -266,6 +266,10 @@ main:focus { outline: none; }
   padding: 0 24px 24px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Cada cartão fica com a altura do próprio conteúdo: sem esta linha, o
+     cartão sem imagem esticava até a altura do vizinho e sobrava um vão
+     vazio embaixo dele. */
+  align-items: start;
   gap: 16px;
 }
 .course-card {
@@ -282,18 +286,57 @@ main:focus { outline: none; }
 .course-card dd { display: inline; margin: 0; }
 .course-card dd + dt:before { content: " · "; color: #6f8089; }
 
-/* Oficinas com dias e horários combinados por agendamento */
-.workshops-section { padding: 44px 0 64px; background: #eef6f8; }
-.workshops-heading { margin: 0 auto 20px; max-width: 1180px; }
-.workshops-heading h2 { margin: 0 0 6px; color: var(--blue); font-size: clamp(1.7rem, 3vw, 2.4rem); letter-spacing: -.03em; }
-.workshops-heading p { margin: 0; color: var(--muted); }
-.workshop-course-list { padding-bottom: 0; }
-.workshop-card { display: flex; flex-direction: column; gap: 14px; min-height: 210px; }
-.workshop-card h3 { margin: 0; color: var(--blue); font-size: 1.05rem; }
-.workshop-card p { margin: 0; color: var(--muted); font-size: .85rem; }
-.workshop-card .status-schedule { background: #fff2c7; color: #765d00; }
-.workshop-link { align-self: flex-start; margin-top: auto; border-radius: 8px; padding: 9px 13px; background: var(--blue); color: #fff; font-size: .82rem; font-weight: 700; transition: background .2s, transform .2s; }
-.workshop-link:hover, .workshop-link:focus-visible { background: var(--blue-2); transform: translateY(-1px); }
+/* -----------------------------------------------------------------------------
+   Cartão por curso (CMS, parte 3)
+   -----------------------------------------------------------------------------
+   O catálogo tem UM CARTÃO POR CURSO. A foto do curso entra no topo do cartão,
+   com proporção fixa e sem distorção (object-fit: cover). As turmas do curso
+   aparecem em uma lista curta: dia, horário e professor. */
+.course-card-media {
+  margin: -20px -20px 14px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px 8px 0 0;
+  background: #edf5f8;
+}
+.course-card-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.course-card .course-categoria {
+  margin: 0 0 8px;
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.course-card--agendamento { box-shadow: 0 4px 14px rgba(18, 48, 71, 0.08), inset 0 4px 0 #ffb82e; }
+
+.course-turmas {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.course-turma {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #f4f8fa;
+  font-size: .82rem;
+  color: var(--ink);
+}
+.course-turma-dia { font-weight: 800; }
+.course-turma-hora { font-weight: 700; color: var(--blue); }
+.course-turma-professor { color: var(--muted); }
+.course-resumo--agenda { color: var(--ink); font-weight: 600; }
+.course-resumo--sem-turma { color: var(--ink); }
 
 .status-schedule:before { background: currentColor; }
 
@@ -415,6 +458,60 @@ main:focus { outline: none; }
 .course-more:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 
 /* =============================================================================
+   Agendamento pelo WhatsApp (CMS, parte 3)
+   -----------------------------------------------------------------------------
+   Botão grande, com ícone oficial, boa área de clique (WCAG 2.5.8) e texto
+   legível. O verde do WhatsApp (#25D366) é escurecido para #0e7c6e: assim o
+   branco do texto passa de 5:1 de contraste (medido: 5,09), acima dos 4,5:1
+   que a WCAG 2.2 AA pede para texto normal. */
+.botao-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 16px 28px;
+  border-radius: 14px;
+  background: #0e7c6e;
+  color: #fff;
+  font-size: clamp(1rem, 2.4vw, 1.15rem);
+  font-weight: 800;
+  letter-spacing: .01em;
+  text-align: center;
+  box-shadow: 0 10px 24px rgba(14, 124, 110, .28);
+  transition: background .2s, transform .2s, box-shadow .2s;
+}
+.botao-whatsapp:hover, .botao-whatsapp:focus-visible {
+  background: #0a5f55;
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgba(14, 124, 110, .34);
+}
+.botao-whatsapp-icone { width: 28px; height: 28px; flex: none; }
+/* Cópia do botão que fica pertinho do título do curso. */
+.curso-agendamento-topo { display: flex; justify-content: center; margin-top: 20px; }
+.botao-whatsapp--compacto { min-height: 48px; padding: 12px 22px; font-size: clamp(.95rem, 2vw, 1.05rem); }
+
+.curso-agendamento {
+  padding: 30px 24px 34px;
+  border-top: 1px solid var(--line);
+  background: #f2f9f7;
+  text-align: center;
+}
+.curso-agendamento .curso-secao-titulo { margin-bottom: 18px; }
+.curso-participar-texto {
+  max-width: 620px;
+  margin: 0 auto 24px;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.curso-agendamento--fim { border-top: 0; background: transparent; padding-top: 0; }
+
+@media (max-width: 560px) {
+  .botao-whatsapp { width: 100%; padding: 16px 18px; }
+}
+
+/* =============================================================================
    Página de curso (curso.html)
    ============================================================================= */
 .pagina-curso { background: #eef2f4; }
@@ -462,7 +559,7 @@ main:focus { outline: none; }
   letter-spacing: -.02em;
   color: var(--ink);
 }
-.curso-com-template .curso-titulo { text-transform: uppercase; }
+.curso-com-imagem .curso-titulo { text-transform: uppercase; }
 .curso-categoria {
   display: inline-block;
   margin: 14px 0 0;
@@ -574,4 +671,18 @@ main:focus { outline: none; }
 .curso-ficha dt { margin: 0 0 4px; font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .curso-ficha dd { margin: 0; font-size: .88rem; line-height: 1.55; color: var(--ink); }
 /* Cursos sem foto usam a largura toda para o texto e a ficha. */
-.curso:not(.curso-com-template) .curso-apresentacao { grid-template-columns: 1fr; }
+.curso:not(.curso-com-imagem) .curso-apresentacao { grid-template-columns: 1fr; }
+
+/* Aviso dentro da página do curso: sem horários cadastrados ou curso que
+   funciona mediante agendamento (CMS, parte 1). */
+.curso-aviso {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 1rem 1.25rem;
+  background: #ffffff;
+  border-left: 6px solid var(--destaque-curso, #0d4d70);
+  border-radius: 8px;
+  color: #1c2b36;
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
