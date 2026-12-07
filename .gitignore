@@ -1,0 +1,13 @@
+# Dependências e artefatos de máquina (nunca vão para o repositório)
+node_modules/
+
+# Cache local da CLI do Supabase
+supabase/.temp/
+
+# Metadados locais da Vercel
+.vercel/
+
+# Logs e temporários
+*.log
+.DS_Store
+Thumbs.db

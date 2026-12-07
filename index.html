@@ -63,7 +63,6 @@
       <nav id="site-nav" class="site-nav" aria-label="Navegação principal">
         <a href="#sobre">Sobre</a>
         <a href="#cursos">Cursos</a>
-        <a href="#oficinas-agendamento">Oficinas</a>
         <a href="#contato">Contato</a>
       </nav>
     </div>
@@ -128,16 +127,8 @@
 
       <p id="resultados-status" class="sr-only" role="status" aria-live="polite"></p>
       <div id="catalog-grid" class="catalog-grid"></div>
+      <p id="catalog-message" class="empty-state" role="status" hidden></p>
       <p id="empty-state" class="empty-state" hidden>Nenhum curso encontrado. Tente outro termo, dia ou período.</p>
-    </section>
-    <section id="oficinas-agendamento" class="workshops-section" aria-labelledby="workshops-title">
-      <div class="container">
-        <div class="workshops-heading">
-          <h2 id="workshops-title">Oficinas com agendamento</h2>
-          <p>Os dias e horários são combinados diretamente com a equipe. Entre em contato para agendar.</p>
-        </div>
-        <div id="workshop-list" class="course-list workshop-course-list" aria-label="Oficinas com agendamento"></div>
-      </div>
     </section>
   </main>
 
@@ -172,7 +163,6 @@
   </footer>
 
   <script src="dados.js" defer></script>
-  <script src="curso-conteudo.js" defer></script>
   <script src="app.js" defer></script>
 
   <!-- Ferramentas de acessibilidade e contato (carregadas por último) -->

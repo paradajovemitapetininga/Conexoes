@@ -102,7 +102,8 @@
                             <tr>
                                 <th scope="col">Curso</th>
                                 <th scope="col">Categoria</th>
-                                <th scope="col">Identificador</th>
+                                <th scope="col">Imagem</th>
+                                <th scope="col">Horários ativos</th>
                                 <th scope="col">Situação</th>
                                 <th scope="col">Ações</th>
                             </tr>
@@ -122,34 +123,171 @@
                 <form class="formulario" id="form-curso" novalidate>
                     <p class="feedback feedback--erro" id="erro-form-curso" role="alert"></p>
 
-                    <div class="campo">
-                        <label for="campo-curso-nome">Nome do curso <span class="obrigatorio">obrigatório</span></label>
-                        <input type="text" id="campo-curso-nome" name="nome" maxlength="120" required
-                            placeholder="Ex.: Alongamento Danjeon" aria-describedby="erro-curso-nome">
-                        <p class="erro-campo" id="erro-curso-nome" role="alert"></p>
-                    </div>
+                    <fieldset class="grupo-campos">
+                        <legend>Informações principais</legend>
 
-                    <div class="campo">
-                        <label for="campo-curso-categoria">Categoria <span class="obrigatorio">obrigatório</span></label>
-                        <select id="campo-curso-categoria" name="categoria_id" required
-                            aria-describedby="erro-curso-categoria">
-                            <option value="">Selecione uma categoria</option>
-                        </select>
-                        <p class="erro-campo" id="erro-curso-categoria" role="alert"></p>
-                    </div>
+                        <div class="campo">
+                            <label for="campo-curso-nome">Nome do curso <span class="obrigatorio">obrigatório</span></label>
+                            <input type="text" id="campo-curso-nome" name="nome" maxlength="120" required
+                                placeholder="Ex.: Alongamento Danjeon" aria-describedby="erro-curso-nome">
+                            <p class="erro-campo" id="erro-curso-nome" role="alert"></p>
+                        </div>
 
-                    <div class="campo">
-                        <label for="campo-curso-descricao">Descrição</label>
-                        <textarea id="campo-curso-descricao" name="descricao" rows="4"
-                            placeholder="Texto exibido na página pública do curso"
-                            aria-describedby="ajuda-curso-descricao"></textarea>
-                        <p class="ajuda" id="ajuda-curso-descricao">Opcional. Aparece na página do curso no site público.</p>
-                    </div>
+                        <div class="campo">
+                            <label for="campo-curso-categoria">Categoria <span class="obrigatorio">obrigatório</span></label>
+                            <select id="campo-curso-categoria" name="categoria_id"
+                                aria-describedby="erro-curso-categoria ajuda-curso-categoria">
+                                <option value="">Selecione uma categoria</option>
+                            </select>
+                            <p class="erro-campo" id="erro-curso-categoria" role="alert"></p>
+                            <p class="ajuda" id="ajuda-curso-categoria">Opcional no lugar do curso: dá para deixar em branco e definir depois.</p>
+                        </div>
 
-                    <div class="campo campo--checkbox">
-                        <input type="checkbox" id="campo-curso-ativo" name="ativo" checked>
-                        <label for="campo-curso-ativo">Publicar o curso no site</label>
-                    </div>
+                        <div class="campo campo--checkbox">
+                            <input type="checkbox" id="campo-curso-ativo" name="ativo" checked>
+                            <label for="campo-curso-ativo">Publicar o curso no site</label>
+                        </div>
+
+                        <fieldset class="campo campo--radio">
+                            <legend class="rotulo-campo">Este curso exige agendamento?</legend>
+                            <div class="opcoes">
+                                <label class="opcao">
+                                    <input type="radio" name="exige_agendamento" id="campo-curso-agendamento-sim" value="sim">
+                                    <span>Sim</span>
+                                </label>
+                                <label class="opcao">
+                                    <input type="radio" name="exige_agendamento" id="campo-curso-agendamento-nao" value="nao" checked>
+                                    <span>Não</span>
+                                </label>
+                            </div>
+                            <p class="ajuda" id="ajuda-curso-agendamento">Com agendamento, a página do curso mostra o botão grande do WhatsApp em vez da grade de horários.</p>
+                        </fieldset>
+                    </fieldset>
+
+                    <fieldset class="grupo-campos">
+                        <legend>Conteúdo</legend>
+
+                        <div class="campo">
+                            <label for="campo-curso-descricao-curta">Descrição curta</label>
+                            <textarea id="campo-curso-descricao-curta" name="descricao_curta" rows="2" maxlength="300"
+                                placeholder="Resumo que aparece no cartão do curso"
+                                aria-describedby="ajuda-curso-descricao-curta"></textarea>
+                            <p class="ajuda" id="ajuda-curso-descricao-curta">Opcional. Até 300 caracteres.</p>
+                        </div>
+
+                        <div class="campo">
+                            <label for="campo-curso-descricao">Descrição completa</label>
+                            <textarea id="campo-curso-descricao" name="descricao" rows="5" maxlength="8000"
+                                placeholder="Texto exibido na página pública do curso"
+                                aria-describedby="ajuda-curso-descricao"></textarea>
+                            <p class="ajuda" id="ajuda-curso-descricao">Opcional. Aparece na página do curso no site público.</p>
+                        </div>
+
+                        <div class="campo">
+                            <label for="campo-curso-imagem">Imagem principal</label>
+                            <input type="file" id="campo-curso-imagem" name="imagem"
+                                accept="image/png,image/jpeg,image/webp"
+                                aria-describedby="ajuda-curso-imagem erro-imagem-curso">
+                            <p class="ajuda" id="ajuda-curso-imagem">Opcional. JPG, PNG ou WEBP, até 5 MB. A imagem é conferida no servidor antes de ser gravada.</p>
+
+                            <div class="previa-imagem" id="previa-curso-imagem" hidden>
+                                <img id="previa-curso-imagem-img" src="" alt="">
+                                <div class="previa-imagem__acoes">
+                                    <span class="ajuda" id="previa-curso-imagem-legenda"></span>
+                                    <button type="button" class="btn btn--perigo btn--pequeno" id="remover-imagem-curso">Remover imagem</button>
+                                </div>
+                            </div>
+                            <p class="erro-campo" id="erro-imagem-curso" role="alert"></p>
+                        </div>
+
+                        <div class="campo">
+                            <label for="campo-curso-imagem-alt">Texto alternativo da imagem</label>
+                            <input type="text" id="campo-curso-imagem-alt" name="imagem_alt" maxlength="300"
+                                placeholder="Ex.: Bailarina executando um salto no meio de uma aula de jazz"
+                                aria-describedby="ajuda-curso-imagem-alt">
+                            <p class="ajuda" id="ajuda-curso-imagem-alt">Opcional. Descreve a imagem para quem usa leitor de tela.</p>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="grupo-campos">
+                        <legend>Informações complementares</legend>
+
+                        <div class="campo">
+                            <label for="campo-curso-publico">Público-alvo</label>
+                            <input type="text" id="campo-curso-publico" name="publico_alvo" maxlength="300"
+                                placeholder="Ex.: Crianças e jovens">
+                        </div>
+
+                        <div class="campo">
+                            <label for="campo-curso-faixa">Faixa etária</label>
+                            <input type="text" id="campo-curso-faixa" name="faixa_etaria" maxlength="120"
+                                placeholder="Ex.: 4 a 5 anos e 6 a 10 anos">
+                        </div>
+
+                        <div class="campo">
+                            <label for="campo-curso-objetivos">Objetivos</label>
+                            <textarea id="campo-curso-objetivos" name="objetivos" rows="3" maxlength="3000"
+                                placeholder="O que quem participa vai aprender"></textarea>
+                        </div>
+
+                        <div class="campo">
+                            <label for="campo-curso-diferencial">Destaque do curso</label>
+                            <textarea id="campo-curso-diferencial" name="diferencial" rows="3" maxlength="2000"></textarea>
+                        </div>
+
+                        <div class="campo">
+                            <label for="campo-curso-levar">O que levar</label>
+                            <textarea id="campo-curso-levar" name="o_que_levar" rows="3" maxlength="2000"></textarea>
+                        </div>
+
+                        <div class="campo">
+                            <label for="campo-curso-orientacoes">Orientações</label>
+                            <textarea id="campo-curso-orientacoes" name="orientacoes" rows="3" maxlength="3000"></textarea>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="grupo-campos">
+                        <legend>Cores do tema</legend>
+                        <p class="ajuda">Opcional. Em branco, o curso usa as cores padrão do site. Escolha uma cor e o código hexadecimal aparece ao lado.</p>
+
+                        <div class="cores-curso">
+                            <div class="campo campo--cor">
+                                <label for="campo-curso-cor-destaque">Destaque</label>
+                                <div class="campo-cor">
+                                    <input type="color" id="campo-curso-cor-destaque" value="#0d4d70">
+                                    <input type="text" class="campo-cor__texto" id="campo-curso-cor-destaque-texto"
+                                        maxlength="7" placeholder="#0d4d70" aria-label="Código hexadecimal da cor de destaque">
+                                </div>
+                            </div>
+
+                            <div class="campo campo--cor">
+                                <label for="campo-curso-cor-periodo">Período</label>
+                                <div class="campo-cor">
+                                    <input type="color" id="campo-curso-cor-periodo" value="#dfe7ec">
+                                    <input type="text" class="campo-cor__texto" id="campo-curso-cor-periodo-texto"
+                                        maxlength="7" placeholder="#dfe7ec" aria-label="Código hexadecimal da cor de período">
+                                </div>
+                            </div>
+
+                            <div class="campo campo--cor">
+                                <label for="campo-curso-cor-vagas">Vagas</label>
+                                <div class="campo-cor">
+                                    <input type="color" id="campo-curso-cor-vagas" value="#c9d3da">
+                                    <input type="text" class="campo-cor__texto" id="campo-curso-cor-vagas-texto"
+                                        maxlength="7" placeholder="#c9d3da" aria-label="Código hexadecimal da cor de vagas">
+                                </div>
+                            </div>
+
+                            <div class="campo campo--cor">
+                                <label for="campo-curso-cor-vagas-destaque">Destaque das vagas</label>
+                                <div class="campo-cor">
+                                    <input type="color" id="campo-curso-cor-vagas-destaque" value="#0d4d70">
+                                    <input type="text" class="campo-cor__texto" id="campo-curso-cor-vagas-destaque-texto"
+                                        maxlength="7" placeholder="#0d4d70" aria-label="Código hexadecimal da cor de destaque das vagas">
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
 
                     <div class="formulario__acoes">
                         <button type="button" class="btn btn--neutro" id="cancelar-curso">Cancelar</button>
