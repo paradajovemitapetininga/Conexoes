@@ -24,13 +24,43 @@ Data: 07/12/2026
 | Arquivo | O que mudou |
 |---|---|
 | `dados.js` | URL da imagem no Storage com `?v=<atualizado_em>` (trocar a foto não exige apagar cache à mão), `buscarCurso`, `statusDoCurso`, `professoresDoCurso`, `numeroWhatsapp`/`urlWhatsapp`, fim de `linhasDoCatalogo`/`agendamento`. |
-| `app.js` | Um cartão por curso: imagem (com `object-fit`, `loading="lazy"`, `width`/`height`), nome, categoria, descrição curta, turmas, professor, vagas e "Saiba mais". O filtro de período/dia **nunca oculta um curso sem horário**. |
+| `app.js` | Um cartão por curso: nome, etiqueta de situação, categoria, descrição curta, turmas (dia, horário e professor), tags de período e "Saiba mais". O filtro de período/dia **nunca oculta um curso sem horário**. |
 | `curso.js` | Página do curso completa (descrição, objetivos, público-alvo, faixa etária, diferencial, o que levar, orientações, horários, professores e vagas). Para curso com agendamento: seção "Como participar?" + botão grande de WhatsApp **perto do título** e na seção. |
 | `index.html` | Fim da seção de agendamento e dos blocos que apontavam para ela; a navegação continua apontando para o catálogo único. |
 | `curso.html` | Blocos da seção "Como participar?" e do botão perto do título. |
 | `styles.css` | Cartão com mídia, lista de turmas, seção de agendamento e botão do WhatsApp (verde escurecido, 56px de altura, ícone oficial, foco visível). |
 | `curso-conteudo.js` | **APAGADO.** As chamadas `buscarConteudoCurso` e os fallbacks que o usavam saíram junto. |
 | `supabase/migrations/20260201000400_cms_semente_catalogo.sql` | NOVO. Semente idempotente: 3 categorias, 15 professores, 32 cursos (texto editorial + as 4 cores do tema) e 66 horários. Também registra os 3 cursos que faltavam (Violino, Informática, Flauta). |
+
+## Ajustes visuais (sem mexer na lógica)
+
+Três mudanças só de aparência, com o conteúdo e o comportamento intactos:
+
+1. **Cartões iguais**: a foto de capa saiu do cartão (continua na página do
+   curso). Todo cartão tem a mesma estrutura — título e etiqueta de situação no
+   topo, categoria, descrição, barra de horário/instrutor, tag de período e
+   "Saiba mais" embaixo — e a mesma altura na linha.
+2. **Botão do WhatsApp**: o link que fica logo abaixo da tag de categoria passou
+   a ter o ícone e o texto **no HTML** (o JavaScript só troca o endereço). Antes,
+   se o `curso.js` demorasse a carregar, o botão aparecia como um retângulo
+   verde vazio. Continua sendo um `<a>` com `href` do WhatsApp e
+   `target="_blank"`.
+3. **Título da categoria em branco**: `#fff` no título de cada faixa
+   ("Esporte e Lazer", "Educação e Conhecimento", "Cultura e Artes").
+
+### Contraste medido dos títulos brancos
+
+| Faixa | Fundo | Contraste do branco | Situação |
+|---|---|---|---|
+| Esporte e Lazer | laranja `#f36b21` | 3,03:1 | passa do mínimo de 3:1 (texto grande) |
+| Educação e Conhecimento | azul `#5bb7df` | 2,26:1 | **abaixo de 3:1** |
+| Cultura e Artes | verde `#72ad32` | 2,71:1 | **abaixo de 3:1** |
+| Outras atividades | azul `#5bb7df` | 2,26:1 | **abaixo de 3:1** |
+
+Antes these títulos usavam a tinta escura do site, que passa de 4,7:1 em todas as
+faixas. A cor branca foi mantida conforme pedido; se a legibilidade for o
+objetivo, voltar à tinta escura ou escurecer o azul e o verde das faixas
+(resolve o 3:1 sem mexer no texto) são as duas saídas.
 
 ## O que foi aplicado em produção
 

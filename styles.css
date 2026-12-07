@@ -256,7 +256,15 @@ main:focus { outline: none; }
      sobre os mesmos blocos passa de 4,7:1 em todas as cores. */
   color: var(--ink);
 }
-.category-head h3 { font-size: clamp(1.4rem, 2.5vw, 1.8rem); margin: 0; letter-spacing: -.02em; }
+/* Título da categoria: branco puro, para destacar sobre a cor da faixa
+   (laranja, azul ou verde). Vale tanto para h1 quanto para h3. */
+.category-head h1,
+.category-head h3 {
+  color: #fff;
+  font-size: clamp(1.4rem, 2.5vw, 1.8rem);
+  margin: 0;
+  letter-spacing: -.02em;
+}
 .category-head p { margin: 0; font-size: .82rem; font-weight: 600; }
 
 /* Cards de cursos */
@@ -266,10 +274,8 @@ main:focus { outline: none; }
   padding: 0 24px 24px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  /* Cada cartão fica com a altura do próprio conteúdo: sem esta linha, o
-     cartão sem imagem esticava até a altura do vizinho e sobrava um vão
-     vazio embaixo dele. */
-  align-items: start;
+  /* Sem "align-items", os cartões da mesma linha esticam até a altura do mais
+     alto: é isso que deixa a grade alinhada e com alturas iguais. */
   gap: 16px;
 }
 .course-card {
@@ -278,6 +284,12 @@ main:focus { outline: none; }
   padding: 20px;
   background: #fff;
   box-shadow: 0 4px 14px rgba(18, 48, 71, 0.08);
+  /* Coluna flexível: o "Saiba mais" desce para a base do cartão (graça ao
+     margin-top: auto de .course-card-acao) e todos os cartões da linha
+     ficam com a mesma altura. */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 .course-top { display: flex; justify-content: space-between; gap: 8px; align-items: start; }
 .course-card h4 { font-size: 1.05rem; line-height: 1.2; margin: 0 0 8px; color: var(--blue); }
@@ -486,10 +498,19 @@ main:focus { outline: none; }
   transform: translateY(-1px);
   box-shadow: 0 14px 30px rgba(14, 124, 110, .34);
 }
-.botao-whatsapp-icone { width: 28px; height: 28px; flex: none; }
-/* Cópia do botão que fica pertinho do título do curso. */
-.curso-agendamento-topo { display: flex; justify-content: center; margin-top: 20px; }
-.botao-whatsapp--compacto { min-height: 48px; padding: 12px 22px; font-size: clamp(.95rem, 2vw, 1.05rem); }
+.botao-whatsapp-icone { width: 28px; height: 28px; flex: none; fill: currentColor; }
+/* Cópia do botão que fica pertinho do título do curso.
+   O contêiner é "block" (e não "flex") para o link continuar com
+   display: inline-flex, como pede o desenho do botão. */
+.curso-agendamento-topo { display: block; text-align: center; margin-top: 20px; }
+.botao-whatsapp--compacto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 22px;
+  font-size: clamp(.95rem, 2vw, 1.05rem);
+}
 
 .curso-agendamento {
   padding: 30px 24px 34px;

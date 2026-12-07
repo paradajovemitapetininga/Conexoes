@@ -109,8 +109,14 @@ const contraste = (cor1, cor2) => {
 /* ------------------------------------------------------------------ main */
 async function main() {
     fs.mkdirSync(SAIDA, { recursive: true });
-    const servidor = await iniciarServidor();
-    const base = `http://127.0.0.1:${PORTA}`;
+
+    /* Com BASE_TESTE definido, o teste roda contra o site já publicado
+       (produção). Sem ela, sobe um servidor local com os arquivos do
+       projeto. */
+    const urlBase = process.env.BASE_TESTE;
+    const servidor = urlBase ? null : await iniciarServidor();
+    const base = urlBase || `http://127.0.0.1:${PORTA}`;
+    console.log("Testando em: " + base);
 
     const navegador = await chromium.launch({ args: ["--no-sandbox"] });
     const contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 } });
@@ -118,6 +124,12 @@ async function main() {
 
     const erros = [];
     pagina.on("pageerror", (erro) => erros.push(String(erro)));
+
+    /* Mensagens de erro do console: é onde a violação de CSP aparece. */
+    const avisos = [];
+    pagina.on("console", (mensagem) => {
+        if (mensagem.type() === "error") avisos.push(mensagem.text());
+    });
 
     /* ------------------------------------------------ 1. catálogo (desktop) */
     console.log("\n1. Catálogo no desktop\n" + "-".repeat(26));
@@ -132,26 +144,41 @@ async function main() {
         !(await pagina.locator("#catalog-message").isVisible()),
         (mensagemDeErro || "").slice(0, 120));
 
-    const semImagem = await pagina.locator("#catalog-grid .course-card").evaluateAll(
-        (cartoes) => cartoes.filter((c) => !c.querySelector(".course-card-media img")).length
+    const comImagem = await pagina.locator("#catalog-grid .course-card").evaluateAll(
+        (cartoes) => cartoes.filter((c) => c.querySelector(".course-card-media img")).length
     );
-    teste("os cursos com imagem mostram a imagem do Storage",
-        semImagem <= 31, "sem imagem: " + semImagem);
+    teste("NENHUM cartão do catálogo mostra imagem de capa", comImagem === 0, "com imagem: " + comImagem);
 
-    const imgsQuebradas = await pagina.evaluate(async () => {
-        const imgs = [...document.querySelectorAll(".course-card-media img")];
-        const quebradas = [];
-        for (const img of imgs) {
-            if (!img.complete) await new Promise((r) => { img.onload = r; img.onerror = r; });
-            if (!img.naturalWidth) quebradas.push(img.getAttribute("src"));
-        }
-        return quebradas;
+    /* Todos os cartões precisam ter a mesma estrutura, para ficarem
+       lado a lado com a mesma altura. */
+    const estruturas = await pagina.locator("#catalog-grid .course-card").evaluateAll(
+        (cartoes) => cartoes.map((c) => ({
+            titulo: !!c.querySelector("h4"),
+            categoria: !!c.querySelector(".course-categoria"),
+            situacao: !!c.querySelector(".status"),
+            descricao: !!c.querySelector(".course-resumo"),
+            turmas: !!c.querySelector(".course-turmas"),
+            botao: !!c.querySelector(".course-more"),
+            altura: Math.round(c.getBoundingClientRect().height)
+        }))
+    );
+    const mesmaEstrutura = estruturas.every((e) => e.titulo && e.categoria && e.situacao && e.botao);
+    teste("todos os cartões têm a mesma estrutura (título, categoria, situação e botão)",
+        mesmaEstrutura, JSON.stringify(estruturas.slice(0, 2)));
+
+    const alturasPorLinha = await pagina.evaluate(() => {
+        const linhas = {};
+        document.querySelectorAll("#catalog-grid .course-card").forEach((c) => {
+            const y = Math.round(c.getBoundingClientRect().top);
+            const chave = Object.keys(linhas).find((k) => Math.abs(Number(k) - y) < 4);
+            if (chave) linhas[chave].push(Math.round(c.getBoundingClientRect().height));
+            else linhas[y] = [Math.round(c.getBoundingClientRect().height)];
+        });
+        return Object.values(linhas);
     });
-    teste("as imagens do catálogo carregam de verdade", imgsQuebradas.length === 0, JSON.stringify(imgsQuebradas));
-
-    const semAlt = await pagina.evaluate(() => [...document.querySelectorAll(".course-card-media img")]
-        .filter((img) => !img.hasAttribute("alt")).length);
-    teste("toda imagem do catálogo tem texto alternativo (atributo alt)", semAlt === 0, "sem alt: " + semAlt);
+    const alturasIguais = alturasPorLinha.every((linha) => linha.every((h) => h === linha[0]));
+    teste("os cartões da mesma linha têm exatamente a mesma altura", alturasIguais,
+        JSON.stringify(alturasPorLinha));
 
     const semNome = await pagina.locator("#catalog-grid .course-card h4").count();
     teste("todo cartão mostra o nome do curso", semNome === cartoes, semNome + " de " + cartoes);
@@ -196,6 +223,17 @@ async function main() {
     teste("a página mostra a grade de dias e horários", temGrade > 0 || /Horários/i.test(corpo),
         "seletores: " + temGrade);
 
+    /* A foto de capa do curso continua na página do curso (com alt). */
+    await pagina.goto(base + "/curso.html?c=alongamento", { waitUntil: "networkidle" });
+    await pagina.waitForSelector("#curso-foto");
+    const foto = await pagina.locator("#curso-foto").evaluate((img) => ({
+        temAlt: img.hasAttribute("alt"),
+        alt: img.getAttribute("alt") || "",
+        largura: img.naturalWidth
+    }));
+    teste("a página do curso mostra a foto do Storage com texto alternativo",
+        foto.temAlt && foto.alt.length > 0 && foto.largura > 0, JSON.stringify(foto));
+
     /* ------------------------------------- 4. curso com agendamento (Violino) */
     console.log("\n4. Curso com agendamento pelo WhatsApp\n" + "-".repeat(44));
     await pagina.goto(base + "/curso.html?c=violino", { waitUntil: "networkidle" });
@@ -212,7 +250,7 @@ async function main() {
         textoComoParticipar.includes("combinar um horário"),
         "");
 
-    const botao = pagina.locator("a.agendar-whatsapp, a[href*='wa.me']").first();
+    const botao = pagina.locator("#curso-whatsapp").first();
     const temBotao = await botao.count();
     teste("existe o botão \"AGENDAR PELO WHATSAPP\"", temBotao > 0, "encontrados: " + temBotao);
 
@@ -256,6 +294,45 @@ async function main() {
         teste("o botão recebe foco pelo teclado", focado.startsWith("A|"), focado);
         const contorno = await botao.evaluate((e) => getComputedStyle(e).outlineStyle);
         teste("o foco é visível", contorno !== "none", contorno);
+    }
+
+    /* O botão que fica logo abaixo da tag de categoria. */
+    const botaoTopo = pagina.locator("#curso-whatsapp-topo").first();
+    const temTopo = await botaoTopo.count();
+    teste("existe o botão verde logo abaixo da categoria", temTopo > 0, "encontrados: " + temTopo);
+
+    if (temTopo > 0) {
+        const infoTopo = await botaoTopo.evaluate((el) => {
+            const cs = getComputedStyle(el);
+            const caixa = el.getBoundingClientRect();
+            return {
+                tag: el.tagName,
+                href: el.getAttribute("href") || "",
+                alvo: el.getAttribute("target") || "",
+                texto: (el.textContent || "").trim(),
+                temIcone: !!el.querySelector("svg.botao-whatsapp-icone"),
+                display: cs.display,
+                align: cs.alignItems,
+                gap: cs.gap,
+                fundo: cs.backgroundColor,
+                raio: cs.borderTopLeftRadius,
+                largura: Math.round(caixa.width),
+                altura: Math.round(caixa.height)
+            };
+        });
+        teste("o botão do topo é um link (<a>) com href do WhatsApp e nova aba",
+            infoTopo.tag === "A" && infoTopo.href.startsWith("https://wa.me/551533731002") && infoTopo.alvo === "_blank",
+            JSON.stringify(infoTopo));
+        teste("o botão do topo mostra o ícone do WhatsApp e o texto de contato",
+            infoTopo.temIcone && infoTopo.texto.includes("Entrar em contato"), JSON.stringify(infoTopo));
+        teste("o botão do topo é uma linha com ícone e texto lado a lado",
+            infoTopo.display === "inline-flex" && infoTopo.align === "center" && infoTopo.gap === "8px",
+            infoTopo.display + " / " + infoTopo.align + " / " + infoTopo.gap);
+        teste("o botão do topo tem fundo verde e cantos arredondados",
+            /rgb\(/.test(infoTopo.fundo) && parseFloat(infoTopo.raio) > 0,
+            infoTopo.fundo + " / raio " + infoTopo.raio);
+        teste("o botão do topo tem conteúdo visível",
+            infoTopo.largura > 80 && infoTopo.altura >= 40, infoTopo.largura + "x" + infoTopo.altura);
     }
 
     /* --------------------------------------------- 5. responsividade */
@@ -307,14 +384,36 @@ async function main() {
     await pagina.goto(base + "/" + String(linkCurso).replace(/^\//, ""), { waitUntil: "networkidle" });
     await pagina.screenshot({ path: path.join(SAIDA, "curso-com-horarios-desktop.png"), fullPage: false });
 
-    /* ---------------------------------------------------------- 6. erros */
-    console.log("\n6. Console do navegador\n" + "-".repeat(24));
+    /* ------------------------------------------ 6. painel administrativo */
+    console.log("\n6. Painel administrativo\n" + "-".repeat(25));
+    await pagina.setViewportSize({ width: 1280, height: 900 });
+    await pagina.goto(base + "/admin/login.html", { waitUntil: "networkidle" });
+
+    const painel = await pagina.evaluate(() => ({
+        temFormulario: !!document.querySelector("form"),
+        temCampoEmail: !!document.querySelector("input[type='email'], input[name='email'], input#email"),
+        temBotao: !!document.querySelector("button[type='submit']"),
+        temScripts: document.querySelectorAll("script[src]").length
+    }));
+    teste("a tela de login do painel abre", painel.temFormulario && painel.temCampoEmail && painel.temBotao,
+        JSON.stringify(painel));
+
+    const violacoes = avisos.filter((a) => /Content Security Policy|Refused to|violates/i.test(a));
+    teste("a CSP do painel não bloqueia nenhum recurso", violacoes.length === 0,
+        violacoes.slice(0, 2).join(" | "));
+
+    /* ---------------------------------------------------------- 7. erros */
+    console.log("\n7. Console do navegador\n" + "-".repeat(24));
     const errosRelevantes = erros.filter((e) => !/favicon|net::ERR_|ResizeObserver/i.test(e));
     teste("a página não levanta erro de JavaScript", errosRelevantes.length === 0,
         errosRelevantes.slice(0, 2).join(" | "));
 
+    const avisosRelevantes = avisos.filter((a) => !/favicon|net::ERR_|ResizeObserver/i.test(a));
+    teste("o console do navegador não registra erro", avisosRelevantes.length === 0,
+        avisosRelevantes.slice(0, 2).join(" | "));
+
     await navegador.close();
-    servidor.close();
+    if (servidor) servidor.close();
 
     console.log(`\n${total - falhas}/${total} verificações passaram.`);
     console.log("Capturas de tela em: " + SAIDA);
