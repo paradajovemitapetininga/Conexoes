@@ -109,8 +109,14 @@ const contraste = (cor1, cor2) => {
 /* ------------------------------------------------------------------ main */
 async function main() {
     fs.mkdirSync(SAIDA, { recursive: true });
-    const servidor = await iniciarServidor();
-    const base = `http://127.0.0.1:${PORTA}`;
+
+    /* Com BASE_TESTE definido, o teste roda contra o site já publicado
+       (produção). Sem ela, sobe um servidor local com os arquivos do
+       projeto. */
+    const urlBase = process.env.BASE_TESTE;
+    const servidor = urlBase ? null : await iniciarServidor();
+    const base = urlBase || `http://127.0.0.1:${PORTA}`;
+    console.log("Testando em: " + base);
 
     const navegador = await chromium.launch({ args: ["--no-sandbox"] });
     const contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 } });
@@ -118,6 +124,12 @@ async function main() {
 
     const erros = [];
     pagina.on("pageerror", (erro) => erros.push(String(erro)));
+
+    /* Mensagens de erro do console: é onde a violação de CSP aparece. */
+    const avisos = [];
+    pagina.on("console", (mensagem) => {
+        if (mensagem.type() === "error") avisos.push(mensagem.text());
+    });
 
     /* ------------------------------------------------ 1. catálogo (desktop) */
     console.log("\n1. Catálogo no desktop\n" + "-".repeat(26));
@@ -307,14 +319,36 @@ async function main() {
     await pagina.goto(base + "/" + String(linkCurso).replace(/^\//, ""), { waitUntil: "networkidle" });
     await pagina.screenshot({ path: path.join(SAIDA, "curso-com-horarios-desktop.png"), fullPage: false });
 
-    /* ---------------------------------------------------------- 6. erros */
-    console.log("\n6. Console do navegador\n" + "-".repeat(24));
+    /* ------------------------------------------ 6. painel administrativo */
+    console.log("\n6. Painel administrativo\n" + "-".repeat(25));
+    await pagina.setViewportSize({ width: 1280, height: 900 });
+    await pagina.goto(base + "/admin/login.html", { waitUntil: "networkidle" });
+
+    const painel = await pagina.evaluate(() => ({
+        temFormulario: !!document.querySelector("form"),
+        temCampoEmail: !!document.querySelector("input[type='email'], input[name='email'], input#email"),
+        temBotao: !!document.querySelector("button[type='submit']"),
+        temScripts: document.querySelectorAll("script[src]").length
+    }));
+    teste("a tela de login do painel abre", painel.temFormulario && painel.temCampoEmail && painel.temBotao,
+        JSON.stringify(painel));
+
+    const violacoes = avisos.filter((a) => /Content Security Policy|Refused to|violates/i.test(a));
+    teste("a CSP do painel não bloqueia nenhum recurso", violacoes.length === 0,
+        violacoes.slice(0, 2).join(" | "));
+
+    /* ---------------------------------------------------------- 7. erros */
+    console.log("\n7. Console do navegador\n" + "-".repeat(24));
     const errosRelevantes = erros.filter((e) => !/favicon|net::ERR_|ResizeObserver/i.test(e));
     teste("a página não levanta erro de JavaScript", errosRelevantes.length === 0,
         errosRelevantes.slice(0, 2).join(" | "));
 
+    const avisosRelevantes = avisos.filter((a) => !/favicon|net::ERR_|ResizeObserver/i.test(a));
+    teste("o console do navegador não registra erro", avisosRelevantes.length === 0,
+        avisosRelevantes.slice(0, 2).join(" | "));
+
     await navegador.close();
-    servidor.close();
+    if (servidor) servidor.close();
 
     console.log(`\n${total - falhas}/${total} verificações passaram.`);
     console.log("Capturas de tela em: " + SAIDA);
