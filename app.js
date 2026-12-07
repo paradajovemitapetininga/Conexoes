@@ -1,8 +1,17 @@
 /* =============================================================================
    app.js — catálogo público de cursos
    -----------------------------------------------------------------------------
-   Lê os horários do Supabase (mesma base usada pelo painel administrativo) e
-   monta o catálogo com filtros por período e dia da semana.
+   Lê o catálogo no Supabase (dados.js → buscarCatalogo) e mostra UM CARTÃO
+   POR CURSO. O banco é a fonte de verdade: um curso publicado aparece mesmo
+   sem nenhuma turma cadastrada, e os cursos que funcionam mediante
+   agendamento entram no MESMO catálogo — não existe mais uma seção separada.
+
+   Filtros
+     • O filtro de período e de dia selecionam TURMAS. Um curso aparece
+       quando tem pelo menos uma turma que combina com o filtro.
+     • Curso sem nenhuma turma NUNCA some por causa do filtro: ele continua
+       visível com a mensagem de consulta à unidade. Só a busca por texto
+       consegue escondê-lo.
 
    Acessibilidade
      • O número de resultados é anunciado por uma região de status (aria-live),
@@ -27,8 +36,12 @@
   var DAY_ALIASES = {dom:'domingo',domingo:'domingo',seg:'segunda',segunda:'segunda',ter:'terca',terca:'terca',qua:'quarta',quarta:'quarta',qui:'quinta',quinta:'quinta',sex:'sexta',sexta:'sexta',sab:'sabado',sabado:'sabado'};
   var DAY_INDEX = ['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
 
-  /* A lista local de referência vive em dados.js. */
-  var visibleCourses = courses;
+  /* Os dados vêm do banco (dados.js → buscarCatalogo). Não há lista local de
+     reserva: enquanto carrega, ou se algo falhar, a página mostra o estado
+     real em vez de dados antigos. */
+  var visibleCourses = [];
+  var estadoCatalogo = 'carregando';
+  var mensagemCatalogo = 'Carregando cursos…';
 
   var categoryInfo = {
     'Esporte e Lazer': {className:'sport', icon:'◉'},
@@ -45,9 +58,6 @@
     imageStore = {};
   }
 
-  function saveImages() {
-    try { localStorage.setItem(IMAGE_STORE_KEY, JSON.stringify(imageStore)); } catch (erro) { /* modo restrito */ }
-  }
   function applyImage(id, key) {
     var image = document.querySelector('#' + id);
     if (!image) return;
@@ -90,28 +100,124 @@
     if (status) status.textContent = texto;
   }
 
-  function renderBookingWorkshops() {
-    var root = document.querySelector('#workshop-list');
-    if (!root) return;
-    root.innerHTML = BOOKING_WORKSHOPS.map(function (name) {
-      var message = 'Olá, gostaria de agendar a oficina de ' + name + '. Quais dias e horários estão disponíveis?';
-      var href = 'https://wa.me/551533731002?text=' + encodeURIComponent(message);
-      return '<article class="course-card workshop-card">' +
-        '<div class="course-top"><h3>' + escapeHtml(name) + '</h3>' +
-        '<span class="status status-schedule">Agendamento necessário</span></div>' +
-        '<p>Dias e horários a combinar com a equipe do Conexões – Polo 1.</p>' +
-        '<a class="workshop-link" href="' + href + '" target="_blank" rel="noopener noreferrer">' +
-        'Agendar pelo WhatsApp<span class="sr-only"> — oficina de ' + escapeHtml(name) + '</span></a>' +
-        '</article>';
-    }).join('');
+  /* Turmas do curso que combinam com o filtro de período/dia.
+     Sem filtro nenhum, devolve todas as turmas. */
+  function turmasDoCurso(curso, periodo, dia) {
+    if (periodo === 'todos' && !dia) return curso.horarios.slice();
+    return curso.horarios.filter(function (turma) {
+      if (periodo !== 'todos' && turma.period.indexOf(periodo) === -1) return false;
+      if (dia && normalizeDay(turma.day) !== dia) return false;
+      return true;
+    });
   }
 
-  /* Descrição curta do curso: prioriza o texto cadastrado no painel e, quando
-     não houver, usa o texto editorial já existente no site. */
-  function resumoDoCurso(curso) {
-    if (curso.descricao) return curso.descricao;
-    var resumo = buscarConteudoCurso(courseSlug(curso));
-    return resumo && resumo.descricao_curta ? resumo.descricao_curta : '';
+  /* O curso fica no catálogo quando tem pelo menos uma turma que combina com
+     o filtro. Curso sem turma continua visível: ele nunca some por causa do
+     filtro de período ou de dia. */
+  function cursoCombinaComFiltro(curso, periodo, dia) {
+    if (!curso.horarios.length) return true;
+    return turmasDoCurso(curso, periodo, dia).length > 0;
+  }
+
+  /* Texto de busca: nome, categoria, professor, faixa etária e descrição. */
+  function textoDeBusca(curso) {
+    var partes = [curso.name, curso.category, curso.faixaEtaria, curso.descricaoCurta];
+    (curso.horarios || []).forEach(function (turma) { partes.push(turma.instructor); });
+    return partes.join(' ').toLowerCase();
+  }
+
+  function contagemDaCategoria(itens) {
+    var turmas = 0;
+    itens.forEach(function (curso) { turmas += curso.horarios.length; });
+    var partes = [itens.length === 1 ? '1 curso' : itens.length + ' cursos'];
+    if (turmas) partes.push(turmas === 1 ? '1 turma' : turmas + ' turmas');
+    return partes.join(' · ');
+  }
+
+  /* Períodos em que o curso tem turma, sem repetir. */
+  function periodosDoCurso(curso) {
+    var periodos = [];
+    curso.horarios.forEach(function (turma) {
+      if (turma.period && periodos.indexOf(turma.period) === -1) periodos.push(turma.period);
+    });
+    return periodos;
+  }
+
+  function cartaoDoCurso(curso, turmas) {
+    var card = document.createElement('article');
+    card.className = 'course-card' + (curso.exigeAgendamento ? ' course-card--agendamento' : '');
+
+    var partes = [];
+
+    if (curso.imagemUrl) {
+      partes.push(
+        '<div class="course-card-media">' +
+          '<img src="' + escapeHtml(curso.imagemUrl) + '"' +
+          ' alt="' + escapeHtml(curso.imagemAlt || '') + '"' +
+          ' width="640" height="360" loading="lazy" decoding="async">' +
+        '</div>'
+      );
+    }
+
+    /* Etiqueta de situação: vagas para os cursos com turma; agendamento para
+       os demais. O texto vem do banco (status da turma). */
+    var etiqueta = curso.exigeAgendamento
+      ? '<span class="status status-schedule">Agendamento pelo WhatsApp</span>'
+      : '<span class="status ' + statusClass(statusDoCurso(curso)) + '">' +
+        escapeHtml(statusDoCurso(curso)) + '</span>';
+
+    partes.push(
+      '<div class="course-top">' +
+        '<div>' +
+          '<h4>' + escapeHtml(curso.name) + '</h4>' +
+          '<p class="course-categoria">' + escapeHtml(curso.category) + '</p>' +
+        '</div>' +
+        etiqueta +
+      '</div>'
+    );
+
+    if (curso.descricaoCurta) {
+      partes.push('<p class="course-resumo">' + escapeHtml(curso.descricaoCurta) + '</p>');
+    }
+
+    if (curso.exigeAgendamento) {
+      partes.push(
+        '<p class="course-resumo course-resumo--agenda">' +
+          'Combine o horário com a nossa equipe pelo WhatsApp.' +
+        '</p>'
+      );
+    } else if (!curso.horarios.length) {
+      partes.push('<p class="course-resumo course-resumo--sem-turma">' + escapeHtml(MENSAGEM_SEM_HORARIOS) + '</p>');
+    } else if (turmas.length) {
+      var itens = turmas.map(function (turma) {
+        return '<li class="course-turma">' +
+          '<span class="course-turma-dia">' + escapeHtml(turma.day) + '</span>' +
+          '<span class="course-turma-hora">' + escapeHtml(turma.time) + '</span>' +
+          (turma.instructor && turma.instructor !== '—'
+            ? '<span class="course-turma-professor">' + escapeHtml(turma.instructor) + '</span>'
+            : '') +
+        '</li>';
+      });
+      partes.push('<ul class="course-turmas">' + itens.join('') + '</ul>');
+    }
+
+    var etiquetas = [];
+    if (curso.faixaEtaria) etiquetas.push('<span class="tag">' + escapeHtml(curso.faixaEtaria) + '</span>');
+    periodosDoCurso(curso).forEach(function (periodo) {
+      etiquetas.push('<span class="tag">' + escapeHtml(periodo) + '</span>');
+    });
+    if (etiquetas.length) partes.push('<div class="meta-row">' + etiquetas.join('') + '</div>');
+
+    partes.push(
+      '<div class="course-card-acao">' +
+        '<a class="course-more" href="curso.html?c=' + encodeURIComponent(curso.slug) + '">Saiba mais' +
+        '<span class="sr-only"> sobre o curso ' + escapeHtml(curso.name) + '</span>' +
+        '<span aria-hidden="true">&nbsp;→</span></a>' +
+      '</div>'
+    );
+
+    card.innerHTML = partes.join('');
+    return card;
   }
 
   function render() {
@@ -121,26 +227,29 @@
     var periodo = botaoAtivo ? botaoAtivo.dataset.period : 'todos';
     var dia = selectedDay();
 
-    var filtrados = visibleCourses.filter(function (c) { return !isBookingWorkshop(c.name); })
-      .filter(function (c) {
-        var haystack = [c.name, c.category, c.period, c.day, c.instructor, c.age || ''].join(' ').toLowerCase();
-        return (!termo || haystack.indexOf(termo) !== -1) &&
-               (periodo === 'todos' || c.period.indexOf(periodo) !== -1) &&
-               (!dia || normalizeDay(c.day) === dia);
-      });
+    var filtrados = visibleCourses.filter(function (curso) {
+      if (termo && textoDeBusca(curso).indexOf(termo) === -1) return false;
+      return cursoCombinaComFiltro(curso, periodo, dia);
+    });
+
+    var aviso = document.querySelector('#catalog-message');
+    if (aviso) {
+      aviso.hidden = estadoCatalogo === 'ok';
+      aviso.textContent = estadoCatalogo === 'ok' ? '' : mensagemCatalogo;
+    }
 
     var root = document.querySelector('#catalog-grid');
     root.innerHTML = '';
 
     var extraCategories = [];
-    filtrados.forEach(function (c) {
-      if (c.category && !categoryInfo[c.category] && extraCategories.indexOf(c.category) === -1) {
-        extraCategories.push(c.category);
+    filtrados.forEach(function (curso) {
+      if (curso.category && !categoryInfo[curso.category] && extraCategories.indexOf(curso.category) === -1) {
+        extraCategories.push(curso.category);
       }
     });
 
     Object.keys(categoryInfo).concat(extraCategories).forEach(function (category) {
-      var itens = filtrados.filter(function (c) { return c.category === category; });
+      var itens = filtrados.filter(function (curso) { return curso.category === category; });
       if (!itens.length) return;
 
       var info = categoryInfo[category] || {className:'education', icon:'✦'};
@@ -150,37 +259,13 @@
       var cabecalho = document.createElement('div');
       cabecalho.className = 'category-head';
       cabecalho.innerHTML = '<div><h3>' + escapeHtml(category) + '</h3>' +
-        '<p>' + itens.length + (itens.length === 1 ? ' horário encontrado' : ' horários encontrados') + '</p></div>';
+        '<p>' + contagemDaCategoria(itens) + '</p></div>';
 
       var lista = document.createElement('div');
       lista.className = 'course-list';
 
-      itens.forEach(function (c) {
-        var status = statusFor(c);
-        var resumo = resumoDoCurso(c);
-        var card = document.createElement('article');
-        card.className = 'course-card';
-        card.innerHTML =
-          '<div class="course-top"><div>' +
-            '<h4>' + escapeHtml(c.name) + '</h4>' +
-            '<dl>' +
-              '<div><dt>Dia:</dt><dd>' + escapeHtml(c.day) + '</dd></div>' +
-              '<div><dt>Horário:</dt><dd>' + escapeHtml(c.time) + '</dd></div>' +
-              '<div><dt>Professor:</dt><dd>' + escapeHtml(c.instructor) + '</dd></div>' +
-            '</dl>' +
-          '</div>' +
-          '<span class="status ' + statusClass(status) + '">' + escapeHtml(status) + '</span></div>' +
-          (resumo ? '<p class="course-resumo">' + escapeHtml(resumo) + '</p>' : '') +
-          '<div class="meta-row">' +
-            (c.age ? '<span class="tag">' + escapeHtml(c.age) + '</span>' : '') +
-            '<span class="tag">' + escapeHtml(c.period) + '</span>' +
-          '</div>' +
-          '<div class="course-card-acao">' +
-            '<a class="course-more" href="curso.html?c=' + encodeURIComponent(courseSlug(c)) + '">Saiba mais' +
-            '<span class="sr-only"> sobre o curso ' + escapeHtml(c.name) + '</span>' +
-            '<span aria-hidden="true">&nbsp;→</span></a>' +
-          '</div>';
-        lista.appendChild(card);
+      itens.forEach(function (curso) {
+        lista.appendChild(cartaoDoCurso(curso, turmasDoCurso(curso, periodo, dia)));
       });
 
       section.appendChild(cabecalho);
@@ -188,12 +273,18 @@
       root.appendChild(section);
     });
 
+    /* "Nenhum curso encontrado" só vale quando o catálogo carregou bem; nos
+       outros estados a mensagem específica já está na tela. */
     var vazio = document.querySelector('#empty-state');
-    if (vazio) vazio.hidden = filtrados.length !== 0;
+    if (vazio) vazio.hidden = estadoCatalogo !== 'ok' || filtrados.length !== 0;
 
-    announce(filtrados.length === 0
-      ? 'Nenhum curso encontrado com os filtros atuais.'
-      : (filtrados.length === 1 ? '1 horário encontrado.' : filtrados.length + ' horários encontrados.'));
+    if (estadoCatalogo !== 'ok') {
+      announce(mensagemCatalogo);
+    } else {
+      announce(filtrados.length === 0
+        ? 'Nenhum curso encontrado com os filtros atuais.'
+        : (filtrados.length === 1 ? '1 resultado encontrado.' : filtrados.length + ' resultados encontrados.'));
+    }
   }
 
   /* --- Filtros ------------------------------------------------------------ */
@@ -234,17 +325,15 @@
 
   /* --- Dados -------------------------------------------------------------- */
   async function carregarCursos() {
-    var resultado = await buscarHorarios();
-    visibleCourses = resultado.cursos;
-    if (resultado.origem === 'local') {
-      console.info('Catálogo de referência local em uso:', resultado.aviso);
-    }
+    var resultado = await buscarCatalogo();
+    estadoCatalogo = resultado.estado;
+    mensagemCatalogo = resultado.mensagem;
+    visibleCourses = resultado.oficinas;
     render();
   }
 
   applyBrand();
   applyCampus();
-  renderBookingWorkshops();
   render();
   carregarCursos();
 
