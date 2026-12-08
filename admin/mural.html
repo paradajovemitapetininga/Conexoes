@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-auth="required">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Mural digital de comunicados do Conexões Polo 1.">
+    <title>Mural digital | Painel administrativo — Conexões Polo 1</title>
+    <link rel="stylesheet" href="css/mural.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+
+    <!-- Autenticação carregada no <head> para validar a sessão antes de exibir a página -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js" integrity="sha384-UagCvVPT5XXA0Hx+nJYUAGBFseHT9zBgpJMSebsAxl9lciTwbT+39j5VfRjdP5Tp" crossorigin="anonymous"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabaseClient.js"></script>
+    <script src="js/authService.js"></script>
+    <script src="js/diagnostico.js"></script>
+    <script src="js/guard.js"></script>
+</head>
+
+<body>
+    <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+
+    <!-- ============================ CABEÇALHO ============================ -->
+    <header>
+        <div class="logo-area">
+            <img class="logo-area__marca"
+                src="https://res.cloudinary.com/ge9yksty/image/upload/v1790778109/ChatGPT_Image_30_de_set._de_2026__11_19_14-removebg-preview.png"
+                alt="Marca do Conexões — um programa para todos">
+            <div>
+                <h1>CONEXÕES</h1>
+                <span>Um programa para todos • Polo 1</span>
+            </div>
+        </div>
+
+        <div class="cabecalho__acoes">
+            <div class="cabecalho__usuario">
+                <strong id="usuario-nome">Carregando…</strong>
+                <span id="usuario-email"></span>
+                <span id="usuario-papel"></span>
+            </div>
+            <a class="btn-voltar btn-voltar--escuro" href="index.html">PAINEL</a>
+            <a class="btn-voltar" href="../index.html" target="_blank" rel="noopener noreferrer">SITE PRINCIPAL ↩</a>
+        </div>
+    </header>
+
+    <div class="app-container">
+        <!-- ======================= MENU LATERAL RETRÁTIL ======================= -->
+        <aside class="sidebar" id="sidebar">
+            <button class="toggle-sidebar" id="btnToggleSidebar" type="button"
+                title="Recolher/Expandir menu" aria-label="Recolher ou expandir o menu">❯</button>
+
+            <ul class="nav-list">
+                <li><button type="button" class="nav-btn ativo" data-aba="todos" aria-current="true">TODOS</button></li>
+                <li><button type="button" class="nav-btn" data-aba="eventos">EVENTOS</button></li>
+                <li><button type="button" class="nav-btn" data-aba="informacoes">INFORMAÇÕES</button></li>
+                <li><button type="button" class="nav-btn" data-aba="avisos">AVISOS</button></li>
+                <li><button type="button" class="nav-btn" data-aba="outros">OUTROS</button></li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <strong>CONEXÕES</strong><br>Polo 1
+            </div>
+        </aside>
+
+        <!-- ========================= CONTEÚDO PRINCIPAL ========================= -->
+        <main class="conteudo" id="conteudo" tabindex="-1">
+            <h1 class="titulo-aba" id="tituloAba">Visão Geral — Todos os Comunicados</h1>
+
+            <!-- Grade dinâmica de cards -->
+            <section class="cards-grid" id="cardsContainer" aria-live="polite"></section>
+
+            <!-- Lousa interativa (visível na aba TODOS) -->
+            <section class="lousa-container" id="lousaSection" aria-labelledby="lousa-titulo">
+                <div class="lousa-titulo" id="lousa-titulo">📌 Destaques da Semana</div>
+                <div class="carrossel-grid" id="carrosselContainer"></div>
+
+                <div class="lousa-rodape">
+                    <div class="lousa-rodape__espaco" aria-hidden="true"></div>
+
+                    <div class="paginacao-dots" id="dotsContainer" role="group" aria-label="Páginas dos destaques da semana"></div>
+
+                    <div class="legenda-cores">
+                        <div class="legenda-item"><span class="quadrado-cor quadrado-cor--informacoes" aria-hidden="true"></span> INFORMAÇÕES</div>
+                        <div class="legenda-item"><span class="quadrado-cor quadrado-cor--eventos" aria-hidden="true"></span> EVENTOS/FESTIVAIS</div>
+                        <div class="legenda-item"><span class="quadrado-cor quadrado-cor--avisos" aria-hidden="true"></span> AVISOS</div>
+                        <div class="legenda-item"><span class="quadrado-cor quadrado-cor--cancelamentos" aria-hidden="true"></span> CANCELAMENTOS</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <footer class="site-footer">
+        © 2026 Conexões Polo 1 — Mural digital
+    </footer>
+
+    <script src="js/pages/mural.js"></script>
+</body>
+
+</html>

@@ -66,9 +66,11 @@ admin/
 ├── horarios.html         horários agrupados por curso
 ├── categorias.html       categorias
 ├── professores.html      professores
+├── mural.html            mural digital (tela de comunicados)
 ├── historico.html        auditoria (paginação, filtros, antes/depois)
 ├── administradores.html   acessos ao painel (só administrador)
 ├── css/admin.css         folha de estilo do painel
+├── css/mural.css         folha de estilo do mural (tela própria)
 └── js/
     ├── config.js           URL e chave pública do Supabase
     ├── supabaseClient.js   cria o client único (window.supabaseClient)
@@ -85,6 +87,30 @@ Os scripts são *scripts clássicos* (sem `import`/`export`), carregados na
 ordem: `config` → `supabaseClient` → `authService` → `diagnostico` → `guard`
 no `<head>` e `ui` → `api` → `confirmarSenha` → `pages/<página>` no fim do
 `<body>`.
+
+### Mural digital (`mural.html`)
+
+Tela nova do painel, com estilo próprio (`css/mural.css` + `js/pages/mural.js`);
+o `admin.css` **não** é carregado por ela, para não haver colisão de classes.
+
+- cabeçalho fixo, menu lateral retrátil (botão verde) e grade de cards;
+- abas **TODOS / EVENTOS / INFORMAÇÕES / AVISOS / OUTROS**; em *TODOS* aparecem
+  até 6 cards resumidos e a **lousa** com os destaques da semana (carrossel de 3
+  em 3, troca automática a cada 6 s e bolinhas de navegação);
+- **"Ver mais"** (ou "Ler na íntegra") leva à aba do comunicado, mostra o texto
+  completo, rola a tela até o card e o grifa em amarelo (`.grifado`);
+- cores de triagem: informações, eventos/festivais, avisos e cancelamentos
+  (legenda no rodapé da lousa);
+- funciona em celular (`@media` de 900 px e 640 px) e respeita
+  `prefers-reduced-motion`;
+- fica atrás da mesma guarda de sessão do painel (`data-auth="required"`).
+
+**Onde estão os dados:** a lista de comunicados está no próprio
+`js/pages/mural.js` (`PUBLICACOES_INICIAIS`), servida por
+`carregarPublicacoes()` — um único ponto de troca. Quando existir uma tabela
+de comunicados no banco, basta trocar o corpo dessa função por uma chamada à
+API; o resto do mural não muda. Nada no mural escreve no banco e nenhuma
+regra depende do nome de um curso.
 
 ### Diagnóstico
 

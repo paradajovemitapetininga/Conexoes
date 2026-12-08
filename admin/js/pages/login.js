@@ -8,7 +8,7 @@
     const PAGINA_PADRAO = "index.html";
     const PAGINAS_CONHECIDAS = Object.freeze([
         "index.html", "cursos.html", "horarios.html", "categorias.html",
-        "professores.html", "historico.html", "administradores.html"
+        "professores.html", "mural.html", "historico.html", "administradores.html"
     ]);
     const PADRAO_SEGURANCA = /^[a-z0-9-]+\.html$/;
     const PADRAO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
