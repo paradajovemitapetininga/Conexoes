@@ -29,7 +29,51 @@
 .etiqueta--publicado { background: var(--verde-fundo); color: var(--verde-texto); }
 .etiqueta--arquivado { background: #e6e9eb; color: #3f4b52; }
 
+.mural-anexos__dropzone {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 2px dashed var(--linha-suave);
+  border-radius: var(--raio-pequeno);
+  background: #f8fbfc;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.mural-anexos__dropzone:focus-within,
+.mural-anexos__dropzone.is-arrastando {
+  border-color: var(--blue);
+  background: var(--azul-fundo);
+}
+.mural-anexos__dropzone label { font-weight: 700; }
+.mural-anexos__dropzone input[type="file"] { max-width: 100%; }
+.mural-anexos__listas { display: grid; gap: 20px; margin-top: 20px; }
+.mural-anexos__listas h3 { margin: 0 0 10px; font-size: 1rem; }
+.mural-anexos__grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.mural-anexo { min-width: 0; padding: 12px; border: 1px solid var(--linha-suave); border-radius: var(--raio-pequeno); background: #fff; }
+.mural-anexo[data-removido="true"] { opacity: .62; border-style: dashed; }
+.mural-anexo__imagem { display: grid; place-items: center; width: 100%; height: 132px; margin-bottom: 10px; overflow: hidden; border-radius: 6px; background: #eef3f5; color: var(--muted); font-size: .84rem; text-align: center; }
+.mural-anexo__imagem img { width: 100%; height: 100%; object-fit: cover; }
+.mural-anexo__nome { display: block; margin-bottom: 8px; overflow-wrap: anywhere; font-size: .86rem; font-weight: 700; }
+.mural-anexo__alt { display: grid; gap: 5px; margin-bottom: 10px; font-size: .84rem; }
+.mural-anexo__alt input { width: 100%; }
+.mural-anexo__acoes { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.mural-anexo__estado { color: var(--muted); font-size: .8rem; }
+.mural-anexos__grade:empty::before { content: "Nenhuma imagem."; color: var(--muted); font-size: .9rem; }
+.mural-previa__grade { display: grid; grid-template-columns: minmax(240px, .8fr) minmax(300px, 1.2fr); align-items: start; gap: 16px; }
+.mural-previa__integral { min-width: 0; padding: 20px; border: 1px solid var(--linha-suave); border-radius: var(--raio-pequeno); border-top: 4px solid var(--blue); background: #fff; }
+.mural-previa__integral[data-classificacao="evento_festival"] { border-top-color: #18743a; }
+.mural-previa__integral[data-classificacao="aviso"] { border-top-color: #98530e; }
+.mural-previa__integral[data-classificacao="cancelamento"] { border-top-color: var(--vermelho); }
+.mural-previa__integral h4 { margin: 0 0 8px; color: var(--ink); font-size: 1.1rem; overflow-wrap: anywhere; }
+.mural-previa__integral p { color: #42596a; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mural-previa__resumo-integral { margin-bottom: 16px; }
+.mural-previa__galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 16px; }
+.mural-previa__galeria:empty { display: none; }
+.mural-previa__galeria figure { min-width: 0; margin: 0; }
+.mural-previa__galeria img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: #eef3f5; }
+.mural-previa__galeria figcaption { margin-top: 4px; color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+
 @media (max-width: 760px) {
   .mural-formulario__linha { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .mural-acoes { min-width: 170px; }
+  .mural-previa__grade { grid-template-columns: minmax(0, 1fr); }
 }

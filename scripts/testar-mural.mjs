@@ -27,13 +27,16 @@ const jsAdmin = ler("admin/js/pages/mural.js");
 const api = ler("admin/js/api.js");
 const auth = ler("admin/js/authService.js");
 const migration = ler("supabase/migrations/20261209000000_mural_publicacoes.sql");
+const migrationAnexos = ler("supabase/migrations/20261209010000_mural_anexos.sql");
 const consolidado = ler("supabase/APLICAR-MIGRATIONS.sql");
 const edge = ler("supabase/functions/admin-ops/index.ts");
+const edgeAnexos = ler("supabase/functions/admin-mural-anexos/index.ts");
+const edgeDetalhe = ler("supabase/functions/mural-publico-detalhe/index.ts");
 
 verificar("a seção pública fica entre Sobre e Cursos", () => {
   assert.ok(index.indexOf('id="sobre"') < index.indexOf('id="mural-digital"'));
   assert.ok(index.indexOf('id="mural-digital"') < index.indexOf('id="cursos"'));
-  assert.match(index, /Mural de Comunicados/);
+  assert.match(index, /Mural Digital/);
 });
 verificar("a página pública carrega recursos próprios e não scripts do CMS", () => {
   assert.match(index, /assets\/css\/mural-publico\.css/);
@@ -57,11 +60,34 @@ verificar("o mural público contém os cinco filtros e um estado vazio amigável
   assert.match(publico, /Ainda não há comunicados publicados no momento\./);
 });
 verificar("o mural público exibe texto sem interpretá-lo como HTML", () => {
-  assert.match(publico, /dialogoConteudo\.textContent\s*=\s*publicacao\.conteudo/);
-  assert.match(publico, /resumo\.textContent\s*=/);
-  assert.match(cssPublico, /@media \(max-width: 620px\)/);
+  assert.match(publico, /elemento\.textContent = texto/);
+  assert.match(publico, /criarElemento\("p", "mural-conteudo-integral", detalhe\.publicacao\.conteudo/);
+  assert.match(publico, /criarElemento\("p", "mural-cartao__resumo", publicacao\.resumo/);
+  assert.doesNotMatch(publico, /\.innerHTML\s*=/);
+  assert.match(cssPublico, /@media \(max-width: 720px\)/);
   assert.match(cssPublico, /:focus-visible/);
   assert.match(cssPublico, /prefers-reduced-motion/);
+});
+verificar("a lousa usa três itens por página, ordem do banco e rotação de seis segundos", () => {
+  assert.match(publico, /const ITENS_POR_PAGINA = 3/);
+  assert.match(publico, /const INTERVALO_ROTACAO = 6000/);
+  assert.match(publico, /setInterval\(/);
+  assert.match(publico, /elementos\.lousa\.contains\(document\.activeElement\)/);
+  assert.match(publico, /\.order\("ordem_exibicao", \{ ascending: true \}\)/);
+});
+verificar("detalhes e anexos só são consultados ao abrir um comunicado válido", () => {
+  assert.doesNotMatch(publico, /\.select\([^\n]*conteudo/);
+  assert.match(publico, /functions\.invoke\("mural-publico-detalhe"/);
+  assert.match(edgeDetalhe, /publicacao\.status !== "publicado"/);
+  assert.match(edgeDetalhe, /dataExpiracao !== null/);
+  assert.match(edgeDetalhe, /createSignedUrl\(anexo\.storage_path, URL_TTL_SEGUNDOS\)/);
+});
+verificar("imagens só aparecem no conteúdo integral e podem ser ampliadas por clique ou teclado", () => {
+  assert.match(publico, /imagem\.loading = "lazy"/);
+  assert.match(publico, /imagem\.dataset\.acaoMural = "ampliar-imagem"/);
+  assert.match(publico, /evento\.key === "Enter" \|\| evento\.key === " "/);
+  assert.match(edgeAnexos, /validarConteudoImagem\(bytes, formato\.tipo\)/);
+  assert.match(edgeAnexos, /PIXELS_MAXIMOS/);
 });
 verificar("o gerenciador mantém campos, prévia e as três situações", () => {
   ["titulo", "resumo", "conteudo", "categoria", "classificacao", "data", "expiracao", "destaque", "ordem"].forEach((campo) => {
@@ -71,6 +97,18 @@ verificar("o gerenciador mantém campos, prévia e as três situações", () => 
   assert.match(jsAdmin, /"rascunho"/);
   assert.match(jsAdmin, /"publicado"/);
   assert.match(jsAdmin, /"arquivado"/);
+});
+verificar("CMS permite várias imagens e mantém prévia separada do cartão compacto", () => {
+  assert.match(htmlAdmin, /id="mural-anexos-arquivos"[^>]*multiple/);
+  assert.match(htmlAdmin, /Imagens anexadas ao comunicado/);
+  assert.match(htmlAdmin, /exibidas somente quando o visitante abrir o comunicado completo/);
+  assert.match(jsAdmin, /estado\.anexosExistentes/);
+  assert.match(jsAdmin, /URL\.createObjectURL\(file\)/);
+});
+verificar("prévia dos anexos aceita editores e administradores autenticados", () => {
+  assert.match(edgeAnexos, /papel !== "editor" && papel !== "administrador"/);
+  assert.match(edgeAnexos, /exigeEditor\(papel\)/);
+  assert.match(edgeAnexos, /if \(acao === "assinar"\)/);
 });
 verificar("leituras e escritas administrativas passam pela API existente", () => {
   assert.match(api, /async function listarPublicacoes\(\)/);
@@ -99,6 +137,9 @@ verificar("o navegador não recebe service role e o consolidado contém a migrat
   assert.doesNotMatch(index + publico, /service_role|SERVICE_ROLE/i);
   assert.match(migration, /revoke all on public\.mural_publicacoes from public, anon, authenticated/i);
   assert.ok(consolidado.includes("create table if not exists public.mural_publicacoes"));
+  assert.ok(consolidado.includes("create table if not exists public.mural_anexos"));
+  assert.match(migrationAnexos, /create policy mural_anexos_leitura_editor/);
+  assert.match(migrationAnexos, /values \('mural-anexos', 'mural-anexos', false/);
 });
 verificar("o RPC administrativo acrescenta ações sem substituir o executor antigo", () => {
   assert.match(migration, /admin_executar_legado/);

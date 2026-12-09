@@ -258,6 +258,26 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    let caminhosAnexosExcluidos: string[] = [];
+    if (acao === "excluir_publicacao") {
+      const publicacaoId = String(dados.id ?? "");
+      const { data: anexos, error: erroAnexos } = await admin
+        .from("mural_anexos")
+        .select("storage_path")
+        .eq("publicacao_id", publicacaoId);
+      if (erroAnexos) {
+        console.error("[admin-ops] não foi possível capturar caminhos dos anexos antes da exclusão:", erroAnexos);
+        throw new HttpError(500, "Não foi possível preparar a exclusão dos anexos.");
+      }
+      caminhosAnexosExcluidos = (anexos ?? [])
+        .map((anexo: { storage_path?: string | null }) => String(anexo.storage_path ?? ""))
+        .filter((caminho: string) => caminho.length > 0);
+      console.info("[admin-ops] caminhos de anexos capturados para exclusão:", {
+        publicacao_id: publicacaoId,
+        storage_paths: caminhosAnexosExcluidos,
+      });
+    }
+
     const { error: erroToken } = await admin
       .from("admin_confirmacoes")
       .insert({ usuario_id: user.id, token_hash: tokenHash, expira_em: expiraEm });
@@ -282,6 +302,22 @@ Deno.serve(async (req) => {
 
     if (error) {
       throw traduzirErro(error);
+    }
+
+    if (acao === "excluir_publicacao" && caminhosAnexosExcluidos.length > 0) {
+      const { error: erroStorage } = await admin.storage
+        .from("mural-anexos")
+        .remove(caminhosAnexosExcluidos);
+      if (erroStorage) {
+        // A publicação e os metadados já foram excluídos; estes caminhos ficam
+        // no log do servidor para permitir a limpeza manual posterior.
+        console.error("[admin-ops] falha Storage delete; limpeza posterior necessária:", {
+          bucket: "mural-anexos",
+          publicacao_id: String(dados.id ?? ""),
+          storage_paths: caminhosAnexosExcluidos,
+          error: erroStorage,
+        });
+      }
     }
 
     return json(req, { ok: true, dados: data });

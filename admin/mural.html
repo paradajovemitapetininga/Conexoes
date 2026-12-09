@@ -180,17 +180,48 @@
                         <p class="erro-campo" id="erro-periodo" role="alert"></p>
                     </fieldset>
 
+                    <fieldset class="grupo-campos mural-anexos" aria-labelledby="titulo-anexos-mural">
+                        <legend id="titulo-anexos-mural">Imagens anexadas ao comunicado</legend>
+                        <p class="ajuda">As imagens anexadas serão exibidas somente quando o visitante abrir o comunicado completo.</p>
+                        <div class="mural-anexos__dropzone" id="mural-anexos-dropzone">
+                            <label for="mural-anexos-arquivos">Escolha uma ou mais imagens ou arraste-as para esta área</label>
+                            <input type="file" id="mural-anexos-arquivos" accept="image/jpeg,image/png,image/webp" multiple>
+                            <p class="ajuda">JPEG, PNG ou WEBP; até 5 MB por imagem. A validação final também é feita pelo servidor.</p>
+                        </div>
+                        <div class="mural-anexos__listas">
+                            <section aria-labelledby="titulo-anexos-existentes">
+                                <h3 id="titulo-anexos-existentes">Imagens já cadastradas</h3>
+                                <div class="mural-anexos__grade" id="mural-anexos-existentes" aria-live="polite"></div>
+                            </section>
+                            <section aria-labelledby="titulo-anexos-novos">
+                                <h3 id="titulo-anexos-novos">Novas imagens selecionadas</h3>
+                                <div class="mural-anexos__grade" id="mural-anexos-novos" aria-live="polite"></div>
+                            </section>
+                        </div>
+                    </fieldset>
+
                     <section class="mural-previa" aria-labelledby="titulo-previa">
                         <h3 id="titulo-previa">Pré-visualização</h3>
-                        <article class="mural-previa__cartao" id="previa-publicacao">
+                        <div class="mural-previa__grade">
+                          <article class="mural-previa__cartao" id="previa-publicacao" aria-label="Prévia compacta do comunicado">
                             <div class="mural-previa__meta">
                                 <span class="mural-previa__etiqueta" id="previa-categoria">Informação</span>
                                 <time id="previa-data"></time>
                             </div>
                             <h4 id="previa-titulo">Título do comunicado</h4>
                             <p id="previa-resumo">O resumo será exibido aqui.</p>
+                          </article>
+                          <article class="mural-previa__integral" aria-label="Prévia integral do comunicado">
+                            <div class="mural-previa__meta">
+                                <span class="mural-previa__etiqueta" id="previa-integral-categoria">Informação</span>
+                                <time id="previa-integral-data"></time>
+                            </div>
+                            <h4 id="previa-integral-titulo">Título do comunicado</h4>
+                            <p class="mural-previa__resumo-integral" id="previa-integral-resumo">O resumo será exibido aqui.</p>
                             <p class="mural-previa__conteudo" id="previa-conteudo">O conteúdo completo ficará disponível ao abrir o comunicado.</p>
-                        </article>
+                            <div class="mural-previa__galeria" id="previa-galeria" aria-label="Galeria de imagens anexadas"></div>
+                          </article>
+                        </div>
                     </section>
 
                     <div class="acoes-formulario">

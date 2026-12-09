@@ -1,184 +1,250 @@
+.mural-publico,
+.mural-publico * {
+  box-sizing: border-box;
+}
+
 .mural-publico {
-  --mural-blue: #0d4d70;
-  --mural-blue-dark: #0b3d59;
-  --mural-orange: #f36b21;
-  --mural-yellow: #ffb82e;
-  --mural-paper: #fffaf3;
-  padding: clamp(38px, 6vw, 76px) 0;
-  background: linear-gradient(135deg, #eef5f8 0%, #fffaf3 76%);
-  border-top: 1px solid rgba(18, 48, 71, .12);
-  border-bottom: 1px solid rgba(18, 48, 71, .12);
-}
-
-.mural-publico__container { max-width: 1180px; }
-.mural-publico__cabecalho { max-width: 720px; margin-bottom: 26px; }
-.mural-publico__sobretitulo {
-  margin: 0 0 7px;
-  color: var(--mural-blue);
-  font-size: .76rem;
-  font-weight: 800;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
-.mural-publico__cabecalho h2 {
-  margin: 0;
-  color: var(--mural-blue-dark);
-  font-size: clamp(2rem, 4vw, 3rem);
-  line-height: 1.08;
-  letter-spacing: -.04em;
-}
-.mural-publico__cabecalho > p:last-child { margin: 9px 0 0; color: #435e70; }
-
-.mural-destaques {
-  margin: 0 0 24px;
-  padding: clamp(16px, 3vw, 24px);
-  background: var(--mural-blue-dark);
+  --mural-blue-top: #0056b3;
+  --mural-yellow: #ffd400;
+  --mural-board: #134e24;
+  --mural-wood: #d97706;
+  --mural-info: #5b9bd5;
+  --mural-event: #66cc66;
+  --mural-warning: #f4e842;
+  --mural-cancel: #e04f4f;
+  --mural-art: url("https://res.cloudinary.com/ge9yksty/image/upload/v1790775961/ChatGPT_Image_30_de_set._de_2026_10_45_26.png");
+  display: block;
+  width: 100%;
+  padding: clamp(34px, 5vw, 64px) clamp(14px, 3vw, 32px);
+  overflow: hidden;
   color: #fff;
-  border-radius: 18px;
-  box-shadow: 0 12px 28px rgba(13, 77, 112, .15);
+  font-family: Inter, "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(rgba(0, 0, 0, .46), rgba(0, 0, 0, .52)), var(--mural-art) center / cover no-repeat, #a84c22;
+  border-block: 1px solid rgba(18, 48, 71, .18);
 }
-.mural-destaques__topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
-.mural-destaques .mural-publico__sobretitulo { color: #bfe6f4; }
-.mural-destaques h3 { margin: 0; color: #fff; font-size: 1.25rem; }
-.mural-destaques__controles { display: flex; gap: 8px; }
-.mural-destaques__controles button,
-.mural-dialogo__fechar {
-  min-height: 42px;
-  padding: 8px 13px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
+
+.mural-publico [hidden] { display: none !important; }
+.mural-publico button { font: inherit; }
+.mural-publico .mural-publico__container { width: min(1300px, 100%); margin: 0 auto; }
+.mural-publico .mural-publico__cabecalho { display: block; max-width: 800px; margin: 0 auto 28px; text-align: center; }
+.mural-publico .mural-publico__sobretitulo { margin: 0 0 8px; color: #d1fae5; font-size: .78rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.mural-publico .mural-publico__cabecalho h2 { margin: 0; color: #fff; font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.1; text-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
+.mural-publico .mural-publico__cabecalho > p:last-child { margin: 10px 0 0; color: #f2f6f5; font-size: 1rem; }
+
+.mural-publico .mural-layout { display: flex; align-items: stretch; gap: 30px; min-height: 460px; }
+.mural-publico .mural-sidebar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 220px;
+  flex: 0 0 220px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 0;
+  overflow: visible;
+  background: rgba(38, 42, 48, .94);
+  border-radius: 9px;
+  box-shadow: 0 9px 24px rgba(0, 0, 0, .3);
+  transition: width .3s ease, flex-basis .3s ease, padding .3s ease;
 }
-.mural-destaques__controles button:hover { background: rgba(255,255,255,.12); }
-.mural-destaques__cartao {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 14px 24px;
-  align-items: center;
-  min-height: 124px;
-  padding: clamp(16px, 3vw, 24px);
-  border-radius: 12px;
-  background: #fff;
-  color: #17384c;
-}
-.mural-destaques__texto { min-width: 0; }
-.mural-destaques__texto h4 { margin: 8px 0 5px; font-size: clamp(1.1rem, 2vw, 1.35rem); line-height: 1.25; }
-.mural-destaques__texto p { margin: 0; color: #425d6e; }
-.mural-destaques__abrir,
-.mural-cartao__abrir {
+.mural-publico .mural-sidebar.is-recolhida { width: 0; flex-basis: 0; padding-inline: 0; }
+.mural-publico .mural-categorias { display: flex; flex-direction: column; gap: 10px; overflow: hidden; transition: opacity .2s ease; }
+.mural-publico .mural-categoria {
+  width: 85%;
   min-height: 44px;
+  padding: 12px 20px;
   border: 0;
-  border-radius: 999px;
-  padding: 10px 16px;
-  background: var(--mural-blue);
+  border-radius: 0 6px 6px 0;
+  background: transparent;
   color: #fff;
-  font: inherit;
+  text-align: left;
+  font-size: .9rem;
+  font-weight: 800;
+  letter-spacing: .035em;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+.mural-publico .mural-categoria:hover { background: rgba(255, 255, 255, .14); }
+.mural-publico .mural-categoria.is-active { background: #6495ed; box-shadow: 2px 2px 8px rgba(0, 0, 0, .3); }
+.mural-publico .mural-sidebar__marca { margin: auto 0 0; padding: 26px 18px 0; color: #fff; font-size: .76rem; font-weight: 800; letter-spacing: .07em; transition: opacity .2s ease; }
+.mural-publico .mural-sidebar__marca span { color: #cbd5e1; font-weight: 500; letter-spacing: 0; }
+.mural-publico .mural-sidebar__toggle {
+  position: absolute;
+  top: 42%;
+  right: -18px;
+  z-index: 3;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 3px solid #111;
+  border-radius: 50%;
+  background: #2ecc71;
+  color: #111;
+  font-size: 1.45rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
+  transition: transform .3s ease, right .3s ease;
+}
+.mural-publico .mural-sidebar.is-recolhida .mural-categorias,
+.mural-publico .mural-sidebar.is-recolhida .mural-sidebar__marca { visibility: hidden; opacity: 0; pointer-events: none; }
+.mural-publico .mural-sidebar.is-recolhida .mural-sidebar__toggle { right: -24px; transform: rotate(180deg); }
+
+.mural-publico .mural-conteudo { min-width: 0; flex: 1; }
+.mural-publico .mural-titulo-aba {
+  display: inline-block;
+  margin: 0 0 17px;
+  padding: 9px 18px;
+  border-left: 4px solid var(--mural-yellow);
+  border-radius: 7px;
+  background: rgba(0, 0, 0, .67);
+  color: #fff;
+  font-size: 1.08rem;
+  letter-spacing: .02em;
+}
+.mural-publico .mural-status { min-height: 1.4em; margin: 0 0 14px; color: #fff; font-size: .92rem; text-shadow: 0 1px 3px #222; }
+.mural-publico .mural-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 20px; margin-bottom: 32px; }
+.mural-publico .mural-cartao {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 176px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  padding: 18px;
+  overflow: hidden;
+  border: 2px solid rgba(0, 0, 0, .35);
+  border-radius: 8px;
+  background: var(--mural-info);
+  color: #1a1a1a;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, .28);
+  transition: transform .2s ease, box-shadow .25s ease, outline-color .2s ease;
+  scroll-margin-block: 24px;
+}
+.mural-publico .mural-cartao:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(0, 0, 0, .32); }
+.mural-publico .mural-cartao--informacao { background: var(--mural-info); }
+.mural-publico .mural-cartao--evento_festival { background: var(--mural-event); }
+.mural-publico .mural-cartao--aviso { background: var(--mural-warning); }
+.mural-publico .mural-cartao--cancelamento { background: var(--mural-cancel); color: #fff; }
+.mural-publico .mural-cartao__meta { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 9px; font-size: .72rem; font-weight: 800; text-transform: uppercase; }
+.mural-publico .mural-cartao__etiqueta { display: inline-block; }
+.mural-publico .mural-cartao__data { flex: none; font-size: .68rem; font-weight: 700; text-align: right; text-transform: none; }
+.mural-publico .mural-cartao__titulo { margin: 0 0 8px; color: inherit; font-size: 1.04rem; line-height: 1.3; overflow-wrap: anywhere; }
+.mural-publico .mural-cartao__resumo { margin: 0 0 15px; color: inherit; font-size: .9rem; line-height: 1.5; overflow-wrap: anywhere; }
+.mural-publico .mural-ver-mais {
+  align-self: flex-end;
+  min-height: 36px;
+  margin-top: auto;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, .78);
+  color: #fff;
+  font-size: .78rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+.mural-publico .mural-ver-mais:hover { background: #000; }
+.mural-publico .mural-cartao.is-grifado { z-index: 2; outline: 4px solid var(--mural-yellow); outline-offset: 4px; animation: mural-pulso-grifado 1.4s ease-in-out 3; }
+@keyframes mural-pulso-grifado {
+  0% { box-shadow: 0 0 0 0 rgba(255, 212, 0, .95); transform: scale(1.01); }
+  50% { box-shadow: 0 0 0 14px rgba(255, 212, 0, 0); transform: scale(1.025); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 212, 0, 0); transform: scale(1); }
+}
+
+.mural-publico .mural-vazio { grid-column: 1 / -1; margin: 0; padding: 17px; border-radius: 8px; background: rgba(0, 0, 0, .66); color: #fff; }
+.mural-publico .mural-expansao { width: 100%; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(0, 0, 0, .28); }
+.mural-publico .mural-cartao--cancelamento .mural-expansao { border-color: rgba(255, 255, 255, .55); }
+.mural-publico .mural-conteudo-integral { margin: 0; color: inherit; font-size: .93rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mural-publico .mural-feedback { margin: 0 0 10px; font-weight: 650; }
+.mural-publico .mural-feedback--erro { color: #7c1d1d; }
+.mural-publico .mural-cartao--cancelamento .mural-feedback--erro { color: #fff; }
+.mural-publico .mural-acao-secundaria {
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, .78);
+  color: #17212b;
+  font-size: .78rem;
   font-weight: 750;
   cursor: pointer;
 }
-.mural-destaques__abrir:hover,
-.mural-cartao__abrir:hover { background: var(--mural-blue-dark); }
+.mural-publico .mural-acao-secundaria:hover { background: #fff; }
+.mural-publico .mural-cartao--cancelamento .mural-acao-secundaria { background: rgba(0, 0, 0, .7); color: #fff; }
+.mural-publico .mural-anexos__titulo { margin: 16px 0 6px; font-size: .9rem; }
+.mural-publico .mural-anexos { margin: 0 0 15px; padding-left: 20px; }
+.mural-publico .mural-anexos li { margin: 4px 0; overflow-wrap: anywhere; }
+.mural-publico .mural-anexos a { color: #08395f; font-weight: 700; text-decoration: underline; }
+.mural-publico .mural-cartao--cancelamento .mural-anexos a { color: #fff; }
 
-.mural-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 16px; }
-.mural-filtros button {
-  min-height: 42px;
-  padding: 8px 15px;
-  border: 1px solid rgba(13, 77, 112, .3);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--mural-blue-dark);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-.mural-filtros button[aria-pressed="true"] { background: var(--mural-blue); color: #fff; border-color: var(--mural-blue); }
-.mural-filtros button:hover:not([aria-pressed="true"]) { background: #e3eff4; }
-.mural-status { min-height: 1.5em; margin: 0 0 12px; color: #405a6a; font-size: .92rem; }
-.mural-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.mural-cartao {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 18px;
-  border: 1px solid rgba(18, 48, 71, .14);
-  border-top: 4px solid var(--mural-blue);
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 7px 22px rgba(13, 77, 112, .08);
-}
-.mural-cartao--evento_festival { border-top-color: #18743a; }
-.mural-cartao--aviso { border-top-color: #98530e; }
-.mural-cartao--cancelamento { border-top-color: #9d2a1c; }
-.mural-cartao__meta { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.mural-etiqueta { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 9px; border-radius: 999px; background: #e5f1f6; color: #123d57; font-size: .74rem; font-weight: 800; }
-.mural-etiqueta--evento_festival { background: #e4f3e7; color: #174f2a; }
-.mural-etiqueta--aviso { background: #fff0d9; color: #6c3b08; }
-.mural-etiqueta--cancelamento { background: #fbe6e3; color: #7e2118; }
-.mural-cartao time { color: #546978; font-size: .8rem; }
-.mural-cartao h3 { margin: 0 0 8px; color: #17384c; font-size: 1.08rem; line-height: 1.3; }
-.mural-cartao__resumo { margin: 0 0 16px; color: #42596a; font-size: .91rem; line-height: 1.5; overflow-wrap: anywhere; }
-.mural-cartao__abrir { margin-top: auto; }
-.mural-vazio {
-  grid-column: 1 / -1;
-  padding: 22px;
-  border: 1px dashed rgba(13, 77, 112, .32);
-  border-radius: 14px;
-  background: #fff;
-  color: #344f60;
-  text-align: center;
+.mural-publico .mural-galeria { width: 100%; margin-top: 16px; padding: 12px; border: 1px solid rgba(0, 0, 0, .24); border-radius: 7px; background: rgba(255, 255, 255, .88); color: #17212b; }
+.mural-publico .mural-galeria__cabecalho,
+.mural-publico .mural-galeria__controles { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.mural-publico .mural-galeria__contador { font-size: .82rem; font-weight: 750; }
+.mural-publico .mural-galeria__viewport { display: grid; min-height: 140px; max-height: min(60vh, 520px); margin: 10px 0; place-items: center; overflow: auto; border-radius: 5px; background: #111; }
+.mural-publico .mural-galeria__imagem { display: block; width: auto; max-width: 100%; max-height: min(60vh, 500px); object-fit: contain; cursor: zoom-in; transition: transform .2s ease; }
+.mural-publico .mural-galeria__imagem.is-ampliada { max-width: none; max-height: none; cursor: zoom-out; }
+.mural-publico .mural-galeria__controles { justify-content: center; }
+
+.mural-publico .mural-lousa { position: relative; margin-top: 28px; padding: 22px 22px 17px; border: 10px solid var(--mural-wood); border-radius: 8px; background: var(--mural-board); box-shadow: 0 10px 25px rgba(0, 0, 0, .48); }
+.mural-publico .mural-lousa__titulo { margin: 0 0 16px; color: #d1fae5; font-size: .93rem; letter-spacing: .1em; text-transform: uppercase; }
+.mural-publico .mural-lousa__grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.mural-publico .mural-lousa .mural-cartao { min-height: 172px; padding: 15px; border-color: rgba(0, 0, 0, .3); box-shadow: inset 0 0 6px rgba(0, 0, 0, .13), 0 3px 7px rgba(0, 0, 0, .15); }
+.mural-publico .mural-lousa .mural-cartao:hover { transform: translateY(-2px); }
+.mural-publico .mural-lousa__rodape { display: grid; grid-template-columns: minmax(100px, 1fr) auto minmax(180px, 1fr); align-items: end; gap: 14px; margin-top: 18px; }
+.mural-publico .mural-paginacao { display: flex; justify-content: center; gap: 9px; min-height: 16px; }
+.mural-publico .mural-paginacao__bolinha { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .43); cursor: pointer; transition: transform .15s ease, background .15s ease; }
+.mural-publico .mural-paginacao__bolinha.is-active { background: #fff; transform: scale(1.2); }
+.mural-publico .mural-legenda { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; color: #fff; font-size: .7rem; font-weight: 750; letter-spacing: .035em; }
+.mural-publico .mural-legenda__item { display: inline-flex; align-items: center; gap: 8px; }
+.mural-publico .mural-legenda__cor { display: inline-block; width: 14px; height: 14px; flex: 0 0 14px; border-radius: 2px; }
+.mural-publico .mural-legenda__cor--informacao { background: var(--mural-info); }
+.mural-publico .mural-legenda__cor--evento { background: var(--mural-event); }
+.mural-publico .mural-legenda__cor--aviso { background: var(--mural-warning); }
+.mural-publico .mural-legenda__cor--cancelamento { background: var(--mural-cancel); }
+
+.mural-publico :focus-visible { outline: 3px solid var(--mural-yellow); outline-offset: 3px; }
+.mural-publico button:disabled { cursor: wait; opacity: .7; }
+
+@media (max-width: 1000px) {
+  .mural-publico .mural-grade,
+.mural-publico .mural-lousa__grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mural-publico .mural-sidebar { width: 198px; flex-basis: 198px; }
+  .mural-publico .mural-categoria { width: 94%; padding-inline: 15px; }
 }
 
-.mural-dialogo {
-  width: min(680px, calc(100vw - 28px));
-  max-height: min(82vh, 760px);
-  overflow: auto;
-  padding: clamp(20px, 4vw, 32px);
-  border: 1px solid rgba(18, 48, 71, .24);
-  border-radius: 18px;
-  color: #17384c;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, .28);
+@media (max-width: 720px) {
+  .mural-publico { padding: 32px 14px; }
+  .mural-publico .mural-layout { flex-direction: column; gap: 18px; }
+  .mural-publico .mural-sidebar { width: 100%; flex-basis: auto; min-height: auto; padding: 13px; }
+  .mural-publico .mural-sidebar.is-recolhida { width: 100%; flex-basis: auto; min-height: 42px; padding: 8px; }
+  .mural-publico .mural-categorias { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .mural-publico .mural-categoria { width: 100%; min-height: 40px; padding: 9px 10px; border-radius: 5px; text-align: center; font-size: .75rem; }
+  .mural-publico .mural-sidebar__marca { display: none; }
+  .mural-publico .mural-sidebar__toggle { top: auto; right: 9px; bottom: 9px; width: 30px; height: 30px; }
+  .mural-publico .mural-sidebar.is-recolhida .mural-sidebar__toggle { right: 9px; }
+  .mural-publico .mural-sidebar.is-recolhida .mural-categorias { display: none; }
+  .mural-publico .mural-sidebar.is-recolhida .mural-sidebar__toggle { top: 6px; bottom: auto; }
+  .mural-publico .mural-conteudo { width: 100%; }
+  .mural-publico .mural-grade,
+.mural-publico .mural-lousa__grade { grid-template-columns: minmax(0, 1fr); }
+  .mural-publico .mural-cartao { min-height: 155px; }
+  .mural-publico .mural-lousa { padding: 17px 13px 14px; border-width: 7px; }
+  .mural-publico .mural-lousa__rodape { grid-template-columns: 1fr; justify-items: center; gap: 15px; }
+  .mural-publico .mural-lousa__espaco { display: none; }
+  .mural-publico .mural-legenda { width: 100%; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px 14px; }
+  .mural-publico .mural-legenda__item { font-size: .65rem; }
 }
-.mural-dialogo::backdrop { background: rgba(8, 31, 45, .64); }
-.mural-dialogo__cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.mural-dialogo__fechar { color: var(--mural-blue-dark); }
-.mural-dialogo__data { display: block; margin-top: 17px; color: #526978; font-size: .88rem; }
-.mural-dialogo h3 { margin: 5px 0 14px; color: var(--mural-blue-dark); font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1.2; }
-.mural-dialogo__conteudo { color: #294657; white-space: pre-wrap; overflow-wrap: anywhere; }
-.mural-dialogo__conteudo p { margin: 0 0 1em; }
 
-.mural-publico :focus-visible { outline: 3px solid var(--mural-orange); outline-offset: 3px; }
-.mural-dialogo :focus-visible { outline-color: var(--mural-orange); }
-
-@media (max-width: 900px) {
-  .mural-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 620px) {
-  .mural-publico { padding: 36px 0; }
-  .mural-grade { grid-template-columns: minmax(0, 1fr); }
-  .mural-destaques__cartao { grid-template-columns: minmax(0, 1fr); }
-  .mural-destaques__abrir { justify-self: start; }
-  .mural-destaques__topo { align-items: flex-start; flex-direction: column; }
-  .mural-filtros { gap: 7px; }
-  .mural-filtros button { padding: 7px 12px; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .mural-publico *, .mural-publico *::before, .mural-publico *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
-}
-
-.mural-publico .visualmente-oculto {
-  position: absolute !important;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+  .mural-publico *,
+.mural-publico *::before,
+.mural-publico *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .mural-publico .mural-cartao.is-grifado { animation: none; }
 }
