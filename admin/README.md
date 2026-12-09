@@ -88,29 +88,34 @@ ordem: `config` → `supabaseClient` → `authService` → `diagnostico` → `gu
 no `<head>` e `ui` → `api` → `confirmarSenha` → `pages/<página>` no fim do
 `<body>`.
 
-### Mural digital (`mural.html`)
+### Gerenciador do mural (`mural.html`)
 
-Tela nova do painel, com estilo próprio (`css/mural.css` + `js/pages/mural.js`);
-o `admin.css` **não** é carregado por ela, para não haver colisão de classes.
+A página usa o layout compartilhado do CMS e a folha própria `css/mural.css`.
+Ela lista comunicados do Supabase com busca e filtros por categoria e situação.
+O formulário cria e edita publicações com resumo, conteúdo, classificação,
+datas de publicação e expiração, destaque e ordem de exibição. Há prévia antes
+de salvar.
 
-- cabeçalho fixo, menu lateral retrátil (botão verde) e grade de cards;
-- abas **TODOS / EVENTOS / INFORMAÇÕES / AVISOS / OUTROS**; em *TODOS* aparecem
-  até 6 cards resumidos e a **lousa** com os destaques da semana (carrossel de 3
-  em 3, troca automática a cada 6 s e bolinhas de navegação);
-- **"Ver mais"** (ou "Ler na íntegra") leva à aba do comunicado, mostra o texto
-  completo, rola a tela até o card e o grifa em amarelo (`.grifado`);
-- cores de triagem: informações, eventos/festivais, avisos e cancelamentos
-  (legenda no rodapé da lousa);
-- funciona em celular (`@media` de 900 px e 640 px) e respeita
-  `prefers-reduced-motion`;
-- fica atrás da mesma guarda de sessão do painel (`data-auth="required"`).
+Rascunho, publicado e arquivado são estados persistidos em
+`mural_publicacoes`. As ações de criar, editar, publicar, despublicar, arquivar
+e excluir passam por `api.executar()` → `admin-ops` → `admin_executar()` e pedem
+confirmação de senha. O servidor valida o papel, consome um token de uso único
+e registra as alterações na auditoria. O guard e o menu restringem o
+gerenciador a editores e administradores.
 
-**Onde estão os dados:** a lista de comunicados está no próprio
-`js/pages/mural.js` (`PUBLICACOES_INICIAIS`), servida por
-`carregarPublicacoes()` — um único ponto de troca. Quando existir uma tabela
-de comunicados no banco, basta trocar o corpo dessa função por uma chamada à
-API; o resto do mural não muda. Nada no mural escreve no banco e nenhuma
-regra depende do nome de um curso.
+### Mural público (`index.html`)
+
+A seção `#mural-digital` fica entre `#sobre` e `#cursos`. Seus estilos e lógica
+estão em `assets/css/mural-publico.css` e `assets/js/mural-publico.js`. O site
+reutiliza o cliente Supabase existente, apresenta apenas publicações válidas e
+publicadas, oferece filtros, destaques e leitura integral, e recarrega dados
+por Realtime. Não há lista fictícia de reserva. A interface tem layout
+responsivo, foco visível e respeito a `prefers-reduced-motion`.
+
+Para colocar a integração no ar, aplique a migration
+`20261209000000_mural_publicacoes.sql` e publique a versão atualizada de
+`supabase/functions/admin-ops/index.ts`, além dos arquivos do site. Veja
+`docs/RELATORIO-MURAL-DIGITAL.md` e `docs/INSTALACAO.md`.
 
 ### Diagnóstico
 

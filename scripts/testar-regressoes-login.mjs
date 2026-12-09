@@ -119,13 +119,16 @@ await teste("autorização nega papel vazio, inválido e páginas restritas", ()
     assert.equal(auth.permitido("administradores.html", "editor"), false);
     assert.equal(auth.permitido("historico.html", "leitor"), false);
     assert.equal(auth.permitido("historico.html", "editor"), true);
+    assert.equal(auth.permitido("mural.html", "leitor"), false);
+    assert.equal(auth.permitido("mural.html", "editor"), true);
+    assert.equal(auth.permitido("mural.html", "administrador"), true);
     assert.equal(auth.permitido("index.html", "leitor"), true);
     assert.equal(auth.papelDe({ user_metadata: { papel: "administrador" } }), "");
     assert.equal(auth.papelDe({ app_metadata: { papel: "editor" } }), "editor");
 });
 
 await teste("HTML do painel fixa uma versão única com SRI e crossorigin", async () => {
-    const arquivos = ["administradores.html", "categorias.html", "cursos.html", "historico.html", "horarios.html", "index.html", "login.html", "professores.html"];
+    const arquivos = ["administradores.html", "categorias.html", "cursos.html", "historico.html", "horarios.html", "index.html", "login.html", "mural.html", "professores.html"];
     const tags = [];
     for (const arquivo of arquivos) {
         const html = await carregar(`admin/${arquivo}`);
@@ -136,7 +139,7 @@ await teste("HTML do painel fixa uma versão única com SRI e crossorigin", asyn
         assert.match(tag[0], /crossorigin="anonymous"/);
         tags.push(tag[0]);
     }
-    assert.equal(new Set(tags).size, 1, "mesma tag nas oito páginas");
+    assert.equal(new Set(tags).size, 1, "mesma tag nas nove páginas");
 });
 
 await teste("Vercel limita headers de segurança à área /admin", async () => {

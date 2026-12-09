@@ -33,6 +33,7 @@ function cliente() {
   }
   return clienteSupabase;
 }
+window.conexoesClienteSupabase = cliente;
 
 
 /* --- Status de vagas ------------------------------------------------------ */

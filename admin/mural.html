@@ -1,20 +1,18 @@
 <!DOCTYPE html>
 <html lang="pt-BR" data-auth="required">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="description" content="Mural digital de comunicados do Conexões Polo 1.">
-    <title>Mural digital | Painel administrativo — Conexões Polo 1</title>
+    <meta name="description" content="Gerenciador de comunicados do Conexões Polo 1.">
+    <title>Gerenciar mural | Painel administrativo — Conexões Polo 1</title>
+    <link rel="stylesheet" href="css/admin.css">
     <link rel="stylesheet" href="css/mural.css">
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
 
-    <!-- Autenticação carregada no <head> para validar a sessão antes de exibir a página -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js" integrity="sha384-UagCvVPT5XXA0Hx+nJYUAGBFseHT9zBgpJMSebsAxl9lciTwbT+39j5VfRjdP5Tp" crossorigin="anonymous"></script>
     <script src="js/config.js"></script>
     <script src="js/supabaseClient.js"></script>
@@ -22,85 +20,194 @@
     <script src="js/diagnostico.js"></script>
     <script src="js/guard.js"></script>
 </head>
-
 <body>
     <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
 
-    <!-- ============================ CABEÇALHO ============================ -->
-    <header>
-        <div class="logo-area">
-            <img class="logo-area__marca"
-                src="https://res.cloudinary.com/ge9yksty/image/upload/v1790778109/ChatGPT_Image_30_de_set._de_2026__11_19_14-removebg-preview.png"
-                alt="Marca do Conexões — um programa para todos">
-            <div>
-                <h1>CONEXÕES</h1>
-                <span>Um programa para todos • Polo 1</span>
+    <header class="cabecalho">
+        <div class="cabecalho__interno">
+            <div class="marca">
+                <span class="marca__titulo">Conexões Polo 1</span>
+                <span class="marca__subtitulo">Painel administrativo</span>
             </div>
-        </div>
-
-        <div class="cabecalho__acoes">
             <div class="cabecalho__usuario">
-                <strong id="usuario-nome">Carregando…</strong>
-                <span id="usuario-email"></span>
-                <span id="usuario-papel"></span>
+                <div class="usuario">
+                    <span class="usuario__nome" id="usuario-nome">Carregando…</span>
+                    <span class="usuario__email" id="usuario-email"></span>
+                </div>
+                <span class="etiqueta" id="usuario-papel">—</span>
+                <button type="button" class="btn btn--contorno-claro" id="logout">Sair</button>
             </div>
-            <a class="btn-voltar btn-voltar--escuro" href="index.html">PAINEL</a>
-            <a class="btn-voltar" href="../index.html" target="_blank" rel="noopener noreferrer">SITE PRINCIPAL ↩</a>
         </div>
     </header>
 
-    <div class="app-container">
-        <!-- ======================= MENU LATERAL RETRÁTIL ======================= -->
-        <aside class="sidebar" id="sidebar">
-            <button class="toggle-sidebar" id="btnToggleSidebar" type="button"
-                title="Recolher/Expandir menu" aria-label="Recolher ou expandir o menu">❯</button>
-
-            <ul class="nav-list">
-                <li><button type="button" class="nav-btn ativo" data-aba="todos" aria-current="true">TODOS</button></li>
-                <li><button type="button" class="nav-btn" data-aba="eventos">EVENTOS</button></li>
-                <li><button type="button" class="nav-btn" data-aba="informacoes">INFORMAÇÕES</button></li>
-                <li><button type="button" class="nav-btn" data-aba="avisos">AVISOS</button></li>
-                <li><button type="button" class="nav-btn" data-aba="outros">OUTROS</button></li>
+    <div class="layout">
+        <nav class="lateral" aria-label="Navegação do painel">
+            <ul class="lateral__lista">
+                <li><a class="lateral__link" href="index.html">Painel</a></li>
+                <li><a class="lateral__link" href="cursos.html">Cursos</a></li>
+                <li><a class="lateral__link" href="horarios.html">Horários</a></li>
+                <li><a class="lateral__link" href="categorias.html">Categorias</a></li>
+                <li><a class="lateral__link" href="professores.html">Professores</a></li>
+                <li data-requer-papel="editor"><a class="lateral__link" href="mural.html" aria-current="page">Mural</a></li>
+                <li data-requer-papel="editor"><a class="lateral__link" href="historico.html">Histórico</a></li>
+                <li data-requer-papel="administrador"><a class="lateral__link" href="administradores.html">Acessos</a></li>
             </ul>
+        </nav>
 
-            <div class="sidebar-footer">
-                <strong>CONEXÕES</strong><br>Polo 1
-            </div>
-        </aside>
-
-        <!-- ========================= CONTEÚDO PRINCIPAL ========================= -->
         <main class="conteudo" id="conteudo" tabindex="-1">
-            <h1 class="titulo-aba" id="tituloAba">Visão Geral — Todos os Comunicados</h1>
+            <div class="cabecalho-pagina">
+                <div>
+                    <h1>Gerenciar Mural</h1>
+                    <p>Cadastre e organize os comunicados que serão exibidos no site público.</p>
+                </div>
+                <button type="button" class="btn btn--primario" id="novo-publicacao" hidden>Nova publicação</button>
+            </div>
 
-            <!-- Grade dinâmica de cards -->
-            <section class="cards-grid" id="cardsContainer" aria-live="polite"></section>
+            <p class="feedback" id="feedback-mural" role="status" aria-live="polite"></p>
+            <p class="feedback feedback--erro" id="erro-mural" role="alert"></p>
 
-            <!-- Lousa interativa (visível na aba TODOS) -->
-            <section class="lousa-container" id="lousaSection" aria-labelledby="lousa-titulo">
-                <div class="lousa-titulo" id="lousa-titulo">📌 Destaques da Semana</div>
-                <div class="carrossel-grid" id="carrosselContainer"></div>
-
-                <div class="lousa-rodape">
-                    <div class="lousa-rodape__espaco" aria-hidden="true"></div>
-
-                    <div class="paginacao-dots" id="dotsContainer" role="group" aria-label="Páginas dos destaques da semana"></div>
-
-                    <div class="legenda-cores">
-                        <div class="legenda-item"><span class="quadrado-cor quadrado-cor--informacoes" aria-hidden="true"></span> INFORMAÇÕES</div>
-                        <div class="legenda-item"><span class="quadrado-cor quadrado-cor--eventos" aria-hidden="true"></span> EVENTOS/FESTIVAIS</div>
-                        <div class="legenda-item"><span class="quadrado-cor quadrado-cor--avisos" aria-hidden="true"></span> AVISOS</div>
-                        <div class="legenda-item"><span class="quadrado-cor quadrado-cor--cancelamentos" aria-hidden="true"></span> CANCELAMENTOS</div>
+            <section class="cartao" aria-labelledby="titulo-lista-publicacoes">
+                <h2 id="titulo-lista-publicacoes">Publicações cadastradas</h2>
+                <div class="filtros">
+                    <div class="campo">
+                        <label for="filtro-mural-busca">Buscar por título</label>
+                        <input type="search" id="filtro-mural-busca" autocomplete="off" placeholder="Digite parte do título">
+                    </div>
+                    <div class="campo">
+                        <label for="filtro-mural-categoria">Categoria</label>
+                        <select id="filtro-mural-categoria">
+                            <option value="">Todas</option>
+                            <option value="evento">Eventos</option>
+                            <option value="informacao">Informações</option>
+                            <option value="aviso">Avisos</option>
+                            <option value="outros">Outros</option>
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label for="filtro-mural-status">Situação</label>
+                        <select id="filtro-mural-status">
+                            <option value="todos">Todas</option>
+                            <option value="rascunho">Rascunho</option>
+                            <option value="publicado">Publicado</option>
+                            <option value="arquivado">Arquivado</option>
+                        </select>
                     </div>
                 </div>
+                <p class="contagem" id="contagem-publicacoes" role="status" aria-live="polite">Carregando publicações…</p>
+                <div class="tabela-envolve" role="region" aria-label="Tabela de publicações do mural" tabindex="0">
+                    <table class="tabela">
+                        <caption class="visualmente-oculto">Publicações cadastradas no Mural Digital</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Título</th>
+                                <th scope="col">Categoria</th>
+                                <th scope="col">Data</th>
+                                <th scope="col">Situação</th>
+                                <th scope="col">Destaque</th>
+                                <th scope="col">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-publicacoes">
+                            <tr><td colspan="6" class="estado-vazio">Carregando publicações…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="cartao mural-formulario" id="secao-form-publicacao" hidden tabindex="-1" aria-labelledby="titulo-form-publicacao">
+                <h2 id="titulo-form-publicacao">Nova publicação</h2>
+                <form class="formulario" id="form-publicacao" novalidate>
+                    <p class="feedback feedback--erro" id="erro-form-publicacao" role="alert"></p>
+                    <fieldset class="grupo-campos">
+                        <legend>Conteúdo do comunicado</legend>
+                        <div class="campo">
+                            <label for="publicacao-titulo">Título <span class="obrigatorio">obrigatório</span></label>
+                            <input type="text" id="publicacao-titulo" maxlength="180" required autocomplete="off">
+                            <p class="erro-campo" id="erro-titulo" role="alert"></p>
+                        </div>
+                        <div class="campo">
+                            <label for="publicacao-resumo">Resumo <span class="obrigatorio">obrigatório</span></label>
+                            <textarea id="publicacao-resumo" rows="3" maxlength="500" required></textarea>
+                            <p class="ajuda">Até 500 caracteres. Este texto aparece no cartão público.</p>
+                            <p class="erro-campo" id="erro-resumo" role="alert"></p>
+                        </div>
+                        <div class="campo">
+                            <label for="publicacao-conteudo">Conteúdo completo <span class="obrigatorio">obrigatório</span></label>
+                            <textarea id="publicacao-conteudo" rows="8" maxlength="20000" required></textarea>
+                            <p class="ajuda">O conteúdo é exibido como texto simples, sem HTML.</p>
+                            <p class="erro-campo" id="erro-conteudo" role="alert"></p>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="grupo-campos">
+                        <legend>Classificação e publicação</legend>
+                        <div class="campo">
+                            <label for="publicacao-categoria">Categoria</label>
+                            <select id="publicacao-categoria" required>
+                                <option value="evento">Evento</option>
+                                <option value="informacao">Informação</option>
+                                <option value="aviso">Aviso</option>
+                                <option value="outros">Outros</option>
+                            </select>
+                        </div>
+                        <div class="campo">
+                            <label for="publicacao-classificacao">Classificação visual</label>
+                            <select id="publicacao-classificacao" required>
+                                <option value="informacao">Informação</option>
+                                <option value="evento_festival">Evento / Festival</option>
+                                <option value="aviso">Aviso</option>
+                                <option value="cancelamento">Cancelamento</option>
+                            </select>
+                        </div>
+                        <div class="mural-formulario__linha">
+                            <div class="campo">
+                                <label for="publicacao-data">Data de publicação</label>
+                                <input type="datetime-local" id="publicacao-data" required>
+                            </div>
+                            <div class="campo">
+                                <label for="publicacao-expiracao">Data de expiração <span class="ajuda-inline">opcional</span></label>
+                                <input type="datetime-local" id="publicacao-expiracao">
+                            </div>
+                            <div class="campo">
+                                <label for="publicacao-ordem">Ordem de exibição <span class="ajuda-inline">opcional</span></label>
+                                <input type="number" id="publicacao-ordem" min="0" step="1" value="0">
+                            </div>
+                        </div>
+                        <div class="campo campo--checkbox">
+                            <input type="checkbox" id="publicacao-destaque">
+                            <label for="publicacao-destaque">Destaque da semana</label>
+                        </div>
+                        <p class="erro-campo" id="erro-periodo" role="alert"></p>
+                    </fieldset>
+
+                    <section class="mural-previa" aria-labelledby="titulo-previa">
+                        <h3 id="titulo-previa">Pré-visualização</h3>
+                        <article class="mural-previa__cartao" id="previa-publicacao">
+                            <div class="mural-previa__meta">
+                                <span class="mural-previa__etiqueta" id="previa-categoria">Informação</span>
+                                <time id="previa-data"></time>
+                            </div>
+                            <h4 id="previa-titulo">Título do comunicado</h4>
+                            <p id="previa-resumo">O resumo será exibido aqui.</p>
+                            <p class="mural-previa__conteudo" id="previa-conteudo">O conteúdo completo ficará disponível ao abrir o comunicado.</p>
+                        </article>
+                    </section>
+
+                    <div class="acoes-formulario">
+                        <button type="button" class="btn btn--neutro" id="salvar-rascunho">Salvar como rascunho</button>
+                        <button type="button" class="btn btn--primario" id="publicar-publicacao">Publicar</button>
+                        <button type="button" class="btn btn--contorno" id="cancelar-publicacao">Cancelar</button>
+                    </div>
+                </form>
             </section>
         </main>
     </div>
 
-    <footer class="site-footer">
-        © 2026 Conexões Polo 1 — Mural digital
-    </footer>
+    <footer class="rodape"><p>Conexões Polo 1 — gerenciamento administrativo do mural.</p></footer>
 
+    <script src="js/ui.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/confirmarSenha.js"></script>
     <script src="js/pages/mural.js"></script>
 </body>
-
 </html>

@@ -1,436 +1,355 @@
-/* =============================================================================
-   mural.js — Mural digital (tela nova do painel administrativo)
-   -----------------------------------------------------------------------------
-   Como a tela funciona
-     1. Ao abrir, a aba ativa e TODOS: aparecem ate 6 comunicados resumidos e a
-        lousa com os destaques da semana.
-     2. A lousa troca os destaques de 3 em 3 a cada 6 segundos. As bolinhas
-        permitem escolher a pagina na mao.
-     3. "Ver mais" (ou "Ler na integra") leva para a aba do comunicado, mostra
-        o texto completo, rola a tela ate o card e grifa ele em amarelo.
-     4. Clicar no menu da esquerda filtra a categoria na hora, sem o grifo.
-
-   Onde estao os dados
-     A lista abaixo e o conteudo de exemplo do mural. Enquanto o painel nao
-     tiver uma tabela de comunicados, e ela que alimenta a tela. Quando
-     existir, troque apenas o corpo de carregarPublicacoes() por uma chamada
-     a API: o resto do mural nao muda.
-
-   Nada aqui depende de nome de curso nem escreve no banco.
-   ============================================================================= */
-(function muralDigital() {
+/* Gerenciador CMS do Mural Digital. Toda escrita usa a camada de API existente. */
+(function paginaMural() {
     "use strict";
 
-    /* =======================================================================
-       1. DADOS DO MURAL (exemplo; ver nota acima)
-       ======================================================================= */
-    const PUBLICACOES_INICIAIS = [
-        {
-            id: "post-101",
-            titulo: "Festival Cultural de Inverno",
-            resumo: "Inscrições abertas para apresentações musicais e teatrais dos alunos.",
-            textoCompleto: "Estão abertas até sexta-feira as inscrições para o Festival Cultural de Inverno do Polo 1. Todos os alunos matriculados podem inscrever grupos de música, dança ou teatro diretamente na secretaria.",
-            abaDestino: "eventos",
-            corTriagem: "eventos",
-            data: "08/12/2026",
-            destaqueSemana: true
-        },
-        {
-            id: "post-102",
-            titulo: "Novo Curso: Robótica Criativa",
-            resumo: "Turmas novas para o turno da tarde com vagas limitadas.",
-            textoCompleto: "O Conexões Polo 1 acaba de abrir 30 vagas para o curso gratuito de Robótica Criativa. As aulas acontecem às terças e quintas, das 14h às 16h. Traga RG e comprovante de residência.",
-            abaDestino: "informacoes",
-            corTriagem: "informacoes",
-            data: "07/12/2026",
-            destaqueSemana: true
-        },
-        {
-            id: "post-103",
-            titulo: "Aula de Teatro Cancelada Hoje",
-            resumo: "Atividade suspensa por manutenção elétrica no auditório.",
-            textoCompleto: "Informamos que a oficina de teatro desta terça-feira está cancelada devido à manutenção preventiva na rede elétrica do auditório principal. A reposição ocorrerá na próxima sexta-feira.",
-            abaDestino: "avisos",
-            corTriagem: "cancelamentos",
-            data: "08/12/2026",
-            destaqueSemana: true
-        },
-        {
-            id: "post-104",
-            titulo: "Horário Especial de Funcionamento",
-            resumo: "Confira o expediente do Polo 1 durante o recesso administrativo.",
-            textoCompleto: "Durante a próxima semana, o atendimento presencial da secretaria funcionará em horário reduzido, das 08h às 14h. As oficinas regulares seguem sem alteração.",
-            abaDestino: "informacoes",
-            corTriagem: "informacoes",
-            data: "05/12/2026",
-            destaqueSemana: false
-        },
-        {
-            id: "post-105",
-            titulo: "Atenção: Atualização Cadastral",
-            resumo: "Alunos devem confirmar telefone de emergência até dia 15.",
-            textoCompleto: "Pedimos a todos os alunos e responsáveis que compareçam à recepção para atualizar o telefone de contato de emergência e assinatura de autorização de imagem.",
-            abaDestino: "avisos",
-            corTriagem: "avisos",
-            data: "04/12/2026",
-            destaqueSemana: true
-        },
-        {
-            id: "post-106",
-            titulo: "Achados e Perdidos do Polo",
-            resumo: "Garrafas e agasalhos aguardam retirada na portaria.",
-            textoCompleto: "Diversos itens esquecidos nas salas de aula durante o mês passado estão disponíveis para retirada na portaria mediante identificação.",
-            abaDestino: "outros",
-            corTriagem: "informacoes",
-            data: "02/12/2026",
-            destaqueSemana: false
-        },
-        {
-            id: "post-107",
-            titulo: "Mostra de Artes Visuais",
-            resumo: "Exposição aberta à comunidade neste sábado das 9h às 15h.",
-            textoCompleto: "Venha prestigiar os trabalhos produzidos pelos alunos das oficinas de pintura, grafite e fotografia. Entrada gratuita e aberta para toda a família.",
-            abaDestino: "eventos",
-            corTriagem: "eventos",
-            data: "01/12/2026",
-            destaqueSemana: false
-        }
-    ];
-
-    /* Fonte dos dados do mural. Quando existir a tabela de comunicados, este e
-       o unico ponto que precisa mudar. */
-    async function carregarPublicacoes() {
-        return PUBLICACOES_INICIAIS;
-    }
-
-    /* =======================================================================
-       2. ESTADO E ELEMENTOS DA TELA
-       ======================================================================= */
-    const NOMES_ABAS = {
-        todos: "Visão Geral — Todos os Comunicados",
-        eventos: "Eventos e Festivais",
-        informacoes: "Informações Gerais",
-        avisos: "Avisos e Cancelamentos",
-        outros: "Outros Comunicados"
+    const ROTULOS_CATEGORIA = {
+        evento: "Evento",
+        informacao: "Informação",
+        aviso: "Aviso",
+        outros: "Outros"
+    };
+    const ROTULOS_CLASSIFICACAO = {
+        informacao: "Informação",
+        evento_festival: "Evento / Festival",
+        aviso: "Aviso",
+        cancelamento: "Cancelamento"
+    };
+    const ROTULOS_STATUS = {
+        rascunho: "Rascunho",
+        publicado: "Publicado",
+        arquivado: "Arquivado"
     };
 
-    const ROTULO_TRIAGEM = {
-        informacoes: "Informação",
-        eventos: "Evento / Festival",
-        avisos: "Aviso",
-        cancelamentos: "Cancelamento"
+    const el = {
+        lista: document.getElementById("lista-publicacoes"),
+        contagem: document.getElementById("contagem-publicacoes"),
+        feedback: document.getElementById("feedback-mural"),
+        erro: document.getElementById("erro-mural"),
+        novo: document.getElementById("novo-publicacao"),
+        secao: document.getElementById("secao-form-publicacao"),
+        tituloFormulario: document.getElementById("titulo-form-publicacao"),
+        formulario: document.getElementById("form-publicacao"),
+        erroFormulario: document.getElementById("erro-form-publicacao"),
+        titulo: document.getElementById("publicacao-titulo"),
+        resumo: document.getElementById("publicacao-resumo"),
+        conteudo: document.getElementById("publicacao-conteudo"),
+        categoria: document.getElementById("publicacao-categoria"),
+        classificacao: document.getElementById("publicacao-classificacao"),
+        data: document.getElementById("publicacao-data"),
+        expiracao: document.getElementById("publicacao-expiracao"),
+        destaque: document.getElementById("publicacao-destaque"),
+        ordem: document.getElementById("publicacao-ordem"),
+        previa: document.getElementById("previa-publicacao"),
+        previaCategoria: document.getElementById("previa-categoria"),
+        previaData: document.getElementById("previa-data"),
+        previaTitulo: document.getElementById("previa-titulo"),
+        previaResumo: document.getElementById("previa-resumo"),
+        previaConteudo: document.getElementById("previa-conteudo"),
+        salvarRascunho: document.getElementById("salvar-rascunho"),
+        publicar: document.getElementById("publicar-publicacao"),
+        cancelar: document.getElementById("cancelar-publicacao"),
+        busca: document.getElementById("filtro-mural-busca"),
+        filtroCategoria: document.getElementById("filtro-mural-categoria"),
+        filtroStatus: document.getElementById("filtro-mural-status")
     };
 
-    const ITENS_POR_PAGINA = 3;
-    const INTERVALO_ROTACAO = 6000;
-    const LIMITE_RESUMO = 6;
+    const estado = { publicacoes: [], editandoId: null, inicializado: false };
 
-    let publicacoes = [];
-    let abaAtual = "todos";
-    let paginaCarrossel = 0;
-    let temporizador = null;
-
-    const elementos = {};
-    const semMovimento = window.matchMedia
-        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    /* =======================================================================
-       1b. AJUSTES DE TELA (cabecalho e menu no celular)
-       ======================================================================= */
-    const CABECALHO = "header";
-    const TELA_ESTREITA = "(max-width: 640px)";
-    let recolhidoAutomatico = false;
-
-    /* O cabecalho muda de altura conforme a tela; o menu lateral do celular
-       precisa comecar logo abaixo dele. */
-    function ajustarAlturaCabecalho() {
-        const cabecalho = document.querySelector(CABECALHO);
-        if (!cabecalho) return;
-        document.documentElement.style.setProperty("--altura-cabecalho", cabecalho.offsetHeight + "px");
+    function atualizarPrevia() {
+        const classificacao = el.classificacao.value || "informacao";
+        el.previa.dataset.classificacao = classificacao;
+        el.previaCategoria.textContent = ROTULOS_CLASSIFICACAO[classificacao] || "Informação";
+        el.previaData.textContent = el.data.value ? ui.formatarDataHora(new Date(el.data.value).toISOString()) : "";
+        el.previaTitulo.textContent = el.titulo.value.trim() || "Título do comunicado";
+        el.previaResumo.textContent = el.resumo.value.trim() || "O resumo será exibido aqui.";
+        el.previaConteudo.textContent = el.conteudo.value.trim() || "O conteúdo completo ficará disponível ao abrir o comunicado.";
     }
 
-    /* Acompanha o cabecalho: quando a fonte carrega ou a tela muda de largura,
-       a medida e refeita e o menu do celular continua logo abaixo dele. */
-    function observarCabecalho() {
-        const cabecalho = document.querySelector(CABECALHO);
-        if (!cabecalho) return;
-        if (typeof ResizeObserver !== "undefined") {
-            new ResizeObserver(ajustarAlturaCabecalho).observe(cabecalho);
-        }
-        if (document.fonts?.ready) {
-            document.fonts.ready.then(ajustarAlturaCabecalho).catch(() => {});
-        }
+    function criarCelula(texto) {
+        const td = document.createElement("td");
+        td.textContent = texto;
+        return td;
     }
 
-    /* No celular o menu comeca recolhido: aberto, ele cobriria o conteudo.
-       Ao voltar para uma tela larga, ele reabre sozinho. */
-    function ajustarMenuLateral() {
-        if (!elementos.sidebar) return;
-        const estreito = window.matchMedia && window.matchMedia(TELA_ESTREITA).matches;
-
-        if (estreito && !recolhidoAutomatico) {
-            elementos.sidebar.classList.add("recolhido");
-            recolhidoAutomatico = true;
-        } else if (!estreito && recolhidoAutomatico) {
-            elementos.sidebar.classList.remove("recolhido");
-            recolhidoAutomatico = false;
-        }
+    function criarBotaoRotina(rotulo, acao, id, tipo = "btn--contorno") {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = `btn ${tipo} btn--pequeno`;
+        botao.dataset.acao = acao;
+        botao.dataset.id = id;
+        botao.textContent = rotulo;
+        return botao;
     }
 
-    function pegarElementos() {
-        elementos.cards = document.getElementById("cardsContainer");
-        elementos.lousa = document.getElementById("lousaSection");
-        elementos.carrossel = document.getElementById("carrosselContainer");
-        elementos.dots = document.getElementById("dotsContainer");
-        elementos.titulo = document.getElementById("tituloAba");
-        elementos.sidebar = document.getElementById("sidebar");
-        elementos.toggle = document.getElementById("btnToggleSidebar");
-    }
-
-    /* Escapa o texto antes de colocar na tela: quando os dados vierem do
-       banco, nenhum texto pode virar código. */
-    function escapar(texto) {
-        return String(texto ?? "")
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#39;");
-    }
-
-    /* =======================================================================
-       3. NAVEGAÇÃO E DESTAQUE (GRIFO)
-       ======================================================================= */
-    function navegarParaAba(novaAba, idCardParaGrifar = null) {
-        abaAtual = novaAba;
-
-        document.querySelectorAll(".nav-btn").forEach((botao) => {
-            const ativo = botao.dataset.aba === novaAba;
-            botao.classList.toggle("ativo", ativo);
-            if (ativo) botao.setAttribute("aria-current", "true");
-            else botao.removeAttribute("aria-current");
+    function renderizarLista() {
+        const termo = el.busca.value.trim().toLocaleLowerCase("pt-BR");
+        const categoria = el.filtroCategoria.value;
+        const status = el.filtroStatus.value;
+        const itens = estado.publicacoes.filter((item) => {
+            if (termo && !String(item.titulo || "").toLocaleLowerCase("pt-BR").includes(termo)) return false;
+            if (categoria && item.categoria !== categoria) return false;
+            if (status !== "todos" && item.status !== status) return false;
+            return true;
         });
 
-        if (elementos.titulo) {
-            elementos.titulo.textContent = NOMES_ABAS[novaAba] || String(novaAba).toUpperCase();
-        }
-
-        renderizarCards(idCardParaGrifar);
-    }
-
-    function renderizarCards(idCardParaGrifar = null) {
-        if (!elementos.cards) return;
-        elementos.cards.innerHTML = "";
-
-        if (abaAtual === "todos") {
-            /* Aba TODOS: ate 6 cards resumidos e a lousa embaixo. */
-            if (elementos.lousa) elementos.lousa.hidden = false;
-            const resumidos = publicacoes.slice(0, LIMITE_RESUMO);
-            resumidos.forEach((item) => {
-                elementos.cards.appendChild(criarCard(item, true));
-            });
-            renderizarCarrossel();
+        el.lista.replaceChildren();
+        el.contagem.textContent = itens.length === 1 ? "1 publicação encontrada" : `${itens.length} publicações encontradas`;
+        if (!itens.length) {
+            const linha = document.createElement("tr");
+            const celula = document.createElement("td");
+            celula.colSpan = 6;
+            celula.className = "estado-vazio";
+            celula.textContent = estado.publicacoes.length ? "Nenhuma publicação corresponde aos filtros." : "Ainda não há publicações cadastradas.";
+            linha.append(celula);
+            el.lista.append(linha);
             return;
         }
 
-        /* Abas especificas: sem lousa e com o texto completo de cada item. */
-        if (elementos.lousa) elementos.lousa.hidden = true;
-        const filtrados = publicacoes.filter((p) => p.abaDestino === abaAtual);
-
-        if (!filtrados.length) {
-            const aviso = document.createElement("p");
-            aviso.className = "aviso-vazio";
-            aviso.textContent = "Nenhuma publicação nesta categoria no momento.";
-            elementos.cards.appendChild(aviso);
-            return;
-        }
-
-        filtrados.forEach((item) => {
-            elementos.cards.appendChild(criarCard(item, false));
-        });
-
-        /* Veio de um "Ver mais": rola ate o card e grifa. */
-        if (idCardParaGrifar) {
-            window.setTimeout(() => {
-                const alvo = document.getElementById(idCardParaGrifar);
-                if (!alvo) return;
-                alvo.scrollIntoView({
-                    behavior: semMovimento ? "auto" : "smooth",
-                    block: "center"
-                });
-                alvo.classList.add("grifado");
-            }, 100);
-        }
-    }
-
-    function criarCard(item, modoResumo) {
-        const card = document.createElement("article");
-        card.className = `card ${item.corTriagem}`;
-        card.id = item.id;
-
-        const cabecalho = document.createElement("div");
-        cabecalho.className = "card-header";
-
-        const rotulo = document.createElement("span");
-        rotulo.textContent = ROTULO_TRIAGEM[item.corTriagem] || "Comunicado";
-        const data = document.createElement("span");
-        data.textContent = item.data || "";
-        cabecalho.append(rotulo, data);
-
-        const titulo = document.createElement("h3");
-        titulo.textContent = item.titulo;
-
-        const texto = document.createElement("p");
-        texto.textContent = modoResumo ? item.resumo : item.textoCompleto;
-
-        const bloco = document.createElement("div");
-        bloco.append(cabecalho, titulo, texto);
-        card.appendChild(bloco);
-
-        if (modoResumo) {
-            const botao = document.createElement("button");
-            botao.type = "button";
-            botao.className = "btn-ver-mais";
-            botao.dataset.aba = item.abaDestino;
-            botao.dataset.id = item.id;
-            botao.textContent = "Ver mais →";
-            botao.setAttribute("aria-label", `Ver o comunicado completo: ${item.titulo}`);
-            card.appendChild(botao);
-        }
-
-        return card;
-    }
-
-    /* =======================================================================
-       4. CARROSSEL DA LOUSA (DESTAQUES DA SEMANA)
-       ======================================================================= */
-    function destaques() {
-        return publicacoes.filter((p) => p.destaqueSemana);
-    }
-
-    function renderizarCarrossel() {
-        if (!elementos.carrossel || !elementos.dots) return;
-
-        const lista = destaques();
-        const totalPaginas = Math.max(1, Math.ceil(lista.length / ITENS_POR_PAGINA));
-        if (paginaCarrossel >= totalPaginas) paginaCarrossel = 0;
-
-        const inicio = paginaCarrossel * ITENS_POR_PAGINA;
-        const visiveis = lista.slice(inicio, inicio + ITENS_POR_PAGINA);
-
-        elementos.carrossel.innerHTML = "";
-        visiveis.forEach((item) => {
-            const slide = document.createElement("div");
-            slide.className = "slide-lousa";
-
-            const bloco = document.createElement("div");
-            const titulo = document.createElement("h4");
+        itens.forEach((item) => {
+            const linha = document.createElement("tr");
+            const celulaTitulo = document.createElement("th");
+            celulaTitulo.scope = "row";
+            celulaTitulo.className = "mural-titulo-celula";
+            const titulo = document.createElement("strong");
             titulo.textContent = item.titulo;
-            const resumo = document.createElement("p");
+            const resumo = document.createElement("small");
             resumo.textContent = item.resumo;
-            bloco.append(titulo, resumo);
+            celulaTitulo.append(titulo, resumo);
+            linha.append(celulaTitulo);
+            linha.append(criarCelula(ROTULOS_CATEGORIA[item.categoria] || "—"));
 
-            const botao = document.createElement("button");
-            botao.type = "button";
-            botao.className = "btn-ver-mais";
-            botao.dataset.aba = item.abaDestino;
-            botao.dataset.id = item.id;
-            botao.textContent = "Ler na íntegra →";
-            botao.setAttribute("aria-label", `Ler o comunicado completo: ${item.titulo}`);
+            const celulaData = document.createElement("td");
+            celulaData.textContent = ui.formatarDataHora(item.data_publicacao) || "—";
+            if (item.criado_em) {
+                const criado = document.createElement("small");
+                criado.className = "identificador";
+                criado.textContent = `Criado em ${ui.formatarDataHora(item.criado_em)}`;
+                celulaData.append(document.createElement("br"), criado);
+            }
+            linha.append(celulaData);
 
-            slide.append(bloco, botao);
-            elementos.carrossel.appendChild(slide);
+            const celulaStatus = document.createElement("td");
+            const etiqueta = document.createElement("span");
+            etiqueta.className = `etiqueta mural-status-etiqueta etiqueta--${item.status}`;
+            etiqueta.textContent = ROTULOS_STATUS[item.status] || item.status;
+            celulaStatus.append(etiqueta);
+            linha.append(celulaStatus);
+
+            const celulaDestaque = document.createElement("td");
+            const destaque = document.createElement("span");
+            destaque.className = "etiqueta mural-destaque-etiqueta" + (item.destaque_semana ? " etiqueta--laranja" : " etiqueta--cinza");
+            destaque.textContent = item.destaque_semana ? "Destaque" : "—";
+            celulaDestaque.append(destaque);
+            linha.append(celulaDestaque);
+
+            const acoes = document.createElement("td");
+            acoes.className = "mural-acoes";
+            acoes.append(criarBotaoRotina("Editar", "editar", item.id));
+            if (item.status === "publicado") {
+                acoes.append(criarBotaoRotina("Despublicar", "despublicar", item.id, "btn--neutro"));
+            } else {
+                acoes.append(criarBotaoRotina(item.status === "arquivado" ? "Restaurar rascunho" : "Publicar", item.status === "arquivado" ? "despublicar" : "publicar", item.id, "btn--neutro"));
+            }
+            if (item.status !== "arquivado") acoes.append(criarBotaoRotina("Arquivar", "arquivar", item.id, "btn--neutro"));
+            acoes.append(criarBotaoRotina("Excluir", "excluir", item.id, "btn--perigo"));
+            linha.append(acoes);
+            el.lista.append(linha);
         });
-
-        /* Bolinhas de paginação. */
-        elementos.dots.innerHTML = "";
-        for (let i = 0; i < totalPaginas; i += 1) {
-            const dot = document.createElement("button");
-            dot.type = "button";
-            dot.className = `dot ${i === paginaCarrossel ? "ativo" : ""}`;
-            dot.dataset.pagina = String(i);
-            dot.setAttribute("aria-label", `Destaques da semana: página ${i + 1}`);
-            if (i === paginaCarrossel) dot.setAttribute("aria-current", "true");
-            elementos.dots.appendChild(dot);
-        }
     }
 
-    function iniciarRotacao() {
-        if (temporizador) window.clearInterval(temporizador);
-        temporizador = window.setInterval(() => {
-            if (abaAtual !== "todos") return;
-            const totalPaginas = Math.ceil(destaques().length / ITENS_POR_PAGINA);
-            if (totalPaginas <= 1) return;
-            paginaCarrossel = (paginaCarrossel + 1) % totalPaginas;
-            renderizarCarrossel();
-        }, INTERVALO_ROTACAO);
-    }
-
-    /* =======================================================================
-       5. EVENTOS DA TELA
-       ======================================================================= */
-    function ligarEventos() {
-        /* Menu lateral: filtra a categoria, sem o efeito de grifo. */
-        document.querySelectorAll(".nav-btn").forEach((botao) => {
-            botao.addEventListener("click", () => {
-                navegarParaAba(botao.dataset.aba);
-            });
-        });
-
-        /* "Ver mais" e "Ler na íntegra" (delegação: não depende de onclick
-           embutido, que a CSP do painel bloqueia). */
-        document.addEventListener("click", (evento) => {
-            const botao = evento.target.closest(".btn-ver-mais");
-            if (!botao || !botao.dataset.aba) return;
-            navegarParaAba(botao.dataset.aba, botao.dataset.id || null);
-        });
-
-        /* Bolinhas do carrossel. */
-        if (elementos.dots) {
-            elementos.dots.addEventListener("click", (evento) => {
-                const dot = evento.target.closest(".dot");
-                if (!dot) return;
-                paginaCarrossel = Number(dot.dataset.pagina) || 0;
-                renderizarCarrossel();
-            });
-        }
-
-        /* Recolher/expandir o menu lateral. */
-        if (elementos.toggle && elementos.sidebar) {
-            elementos.toggle.addEventListener("click", () => {
-                elementos.sidebar.classList.toggle("recolhido");
-            });
-        }
-    }
-
-    /* =======================================================================
-       6. INICIALIZAÇÃO
-       ======================================================================= */
-    async function iniciar() {
-        pegarElementos();
-        ligarEventos();
-        ajustarAlturaCabecalho();
-        observarCabecalho();
-        ajustarMenuLateral();
-        window.addEventListener("resize", () => {
-            ajustarAlturaCabecalho();
-            ajustarMenuLateral();
-        });
-
+    async function carregarPublicacoes() {
+        el.contagem.textContent = "Carregando publicações…";
         try {
-            publicacoes = (await carregarPublicacoes()) || [];
+            estado.publicacoes = await api.listarPublicacoes();
+            renderizarLista();
+            ui.limparFeedback(el.erro);
         } catch (erro) {
-            console.error("[mural] não foi possível carregar as publicações:", erro);
-            publicacoes = [];
+            el.lista.replaceChildren();
+            const linha = document.createElement("tr");
+            const celula = document.createElement("td");
+            celula.colSpan = 6;
+            celula.className = "estado-vazio";
+            celula.textContent = erro.message || "Não foi possível carregar as publicações.";
+            linha.append(celula);
+            el.lista.append(linha);
+            el.contagem.textContent = "Falha ao carregar publicações.";
         }
-
-        navegarParaAba("todos");
-        iniciarRotacao();
     }
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", iniciar, { once: true });
-    } else {
-        iniciar();
+    function valorLocal(data) {
+        if (!data) return "";
+        const local = new Date(data);
+        if (Number.isNaN(local.getTime())) return "";
+        const fuso = local.getTimezoneOffset() * 60000;
+        return new Date(local.getTime() - fuso).toISOString().slice(0, 16);
     }
+
+    function limparFormulario() {
+        el.formulario.reset();
+        estado.editandoId = null;
+        el.data.value = valorLocal(new Date());
+        el.ordem.value = "0";
+        el.categoria.value = "informacao";
+        el.classificacao.value = "informacao";
+        el.tituloFormulario.textContent = "Nova publicação";
+        el.erroFormulario.textContent = "";
+        [el.titulo, el.resumo, el.conteudo, el.data, el.expiracao, el.ordem].forEach(ui.limparErroNoCampo);
+        ui.limparFeedback(el.erro);
+        atualizarPrevia();
+    }
+
+    function abrirFormulario(publicacao = null) {
+        limparFormulario();
+        if (publicacao) {
+            estado.editandoId = publicacao.id;
+            el.tituloFormulario.textContent = "Editar publicação";
+            el.titulo.value = publicacao.titulo || "";
+            el.resumo.value = publicacao.resumo || "";
+            el.conteudo.value = publicacao.conteudo || "";
+            el.categoria.value = publicacao.categoria || "informacao";
+            el.classificacao.value = publicacao.classificacao_visual || "informacao";
+            el.data.value = valorLocal(publicacao.data_publicacao);
+            el.expiracao.value = valorLocal(publicacao.data_expiracao);
+            el.destaque.checked = Boolean(publicacao.destaque_semana);
+            el.ordem.value = String(publicacao.ordem_exibicao ?? 0);
+            atualizarPrevia();
+        }
+        el.secao.hidden = false;
+        ui.rolarPara(el.secao);
+        el.titulo.focus();
+    }
+
+    function validarFormulario() {
+        let valido = true;
+        [el.titulo, el.resumo, el.conteudo, el.data, el.expiracao, el.ordem].forEach(ui.limparErroNoCampo);
+        el.erroFormulario.textContent = "";
+        const campos = [
+            [el.titulo, "Informe o título do comunicado."],
+            [el.resumo, "Informe um resumo."],
+            [el.conteudo, "Informe o conteúdo completo."],
+            [el.data, "Informe a data de publicação."]
+        ];
+        campos.forEach(([campo, mensagem]) => {
+            if (!campo.value.trim()) {
+                ui.mostrarErroNoCampo(campo, mensagem);
+                valido = false;
+            }
+        });
+        if (el.expiracao.value && el.data.value && new Date(el.expiracao.value) < new Date(el.data.value)) {
+            ui.mostrarErroNoCampo(el.expiracao, "A expiração não pode ser anterior à publicação.");
+            valido = false;
+        }
+        const ordem = Number(el.ordem.value);
+        if (!Number.isInteger(ordem) || ordem < 0) {
+            ui.mostrarErroNoCampo(el.ordem, "Informe um número inteiro igual ou maior que zero.");
+            valido = false;
+        }
+        if (!valido) el.formulario.querySelector("[aria-invalid='true']")?.focus();
+        return valido;
+    }
+
+    function payload(status) {
+        return {
+            id: estado.editandoId,
+            titulo: el.titulo.value.trim(),
+            resumo: el.resumo.value.trim(),
+            conteudo: el.conteudo.value.trim(),
+            categoria: el.categoria.value,
+            classificacao_visual: el.classificacao.value,
+            status,
+            data_publicacao: new Date(el.data.value).toISOString(),
+            data_expiracao: el.expiracao.value ? new Date(el.expiracao.value).toISOString() : null,
+            destaque_semana: el.destaque.checked,
+            ordem_exibicao: Number(el.ordem.value)
+        };
+    }
+
+    async function salvar(status) {
+        if (!validarFormulario()) return;
+        const acao = estado.editandoId ? "atualizar_publicacao" : "criar_publicacao";
+        const registro = payload(status);
+        const mensagem = status === "publicado"
+            ? "Confirme sua senha para salvar e publicar este comunicado."
+            : "Confirme sua senha para salvar este rascunho.";
+        const concluiu = await confirmarSenha.pedir({
+            descricao: mensagem,
+            rotuloConfirmar: status === "publicado" ? "Salvar e publicar" : "Salvar rascunho",
+            aoConfirmar: async (senha) => {
+                await api.executar(acao, registro, senha);
+                ui.mostrarFeedback(el.feedback, "sucesso", status === "publicado" ? "Publicação salva. O mural público será atualizado automaticamente." : "Rascunho salvo.");
+            }
+        });
+        if (concluiu) {
+            el.secao.hidden = true;
+            limparFormulario();
+            await carregarPublicacoes();
+        }
+    }
+
+    async function executarAcao(acao, publicacao) {
+        if (acao === "editar") {
+            abrirFormulario(publicacao);
+            return;
+        }
+        const textos = {
+            publicar: ["Publicar comunicado", "O comunicado ficará visível no site público quando estiver dentro do período de validade.", "Publicar"],
+            despublicar: ["Despublicar comunicado", "O comunicado deixará de aparecer no site e voltará a ser um rascunho.", "Despublicar"],
+            arquivar: ["Arquivar comunicado", "O comunicado sairá do mural público e continuará disponível no CMS.", "Arquivar"],
+            excluir: ["Excluir comunicado", "A publicação será removida permanentemente. Esta ação não pode ser desfeita.", "Excluir"]
+        }[acao];
+        if (!textos) return;
+        if (!(await ui.confirmar({ titulo: textos[0], mensagem: textos[1], rotuloConfirmar: textos[2], perigo: acao === "excluir" }))) return;
+        await confirmarSenha.pedir({
+            descricao: `Confirme sua senha para ${acao === "despublicar" ? "despublicar" : acao} “${publicacao.titulo}”.`,
+            rotuloConfirmar: textos[2],
+            aoConfirmar: async (senha) => {
+                const acaoApi = `${acao === "despublicar" ? "despublicar" : acao}_publicacao`;
+                await api.executar(acaoApi, { id: publicacao.id }, senha);
+            }
+        }).then(async (concluiu) => {
+            if (concluiu) {
+                ui.mostrarFeedback(el.feedback, "sucesso", acao === "excluir" ? "Publicação excluída." : "Situação da publicação atualizada.");
+                await carregarPublicacoes();
+            }
+        });
+    }
+
+    function ligarEventos() {
+        el.novo.addEventListener("click", () => abrirFormulario());
+        el.cancelar.addEventListener("click", () => {
+            el.secao.hidden = true;
+            limparFormulario();
+        });
+        el.salvarRascunho.addEventListener("click", () => salvar("rascunho").catch(mostrarErro));
+        el.publicar.addEventListener("click", () => salvar("publicado").catch(mostrarErro));
+        el.formulario.addEventListener("submit", (evento) => evento.preventDefault());
+        [el.titulo, el.resumo, el.conteudo, el.classificacao, el.data].forEach((campo) => campo.addEventListener("input", atualizarPrevia));
+        el.classificacao.addEventListener("change", atualizarPrevia);
+        el.data.addEventListener("change", atualizarPrevia);
+        [el.busca, el.filtroCategoria, el.filtroStatus].forEach((campo) => campo.addEventListener("input", renderizarLista));
+        el.lista.addEventListener("click", (evento) => {
+            const botao = evento.target.closest("button[data-acao]");
+            if (!botao) return;
+            const publicacao = estado.publicacoes.find((item) => String(item.id) === botao.dataset.id);
+            if (!publicacao) return;
+            executarAcao(botao.dataset.acao, publicacao).catch(mostrarErro);
+        });
+    }
+
+    function mostrarErro(erro) {
+        console.error("[mural-cms] Operação não concluída:", erro);
+        ui.mostrarFeedback(el.erro, "erro", erro?.message || "Não foi possível concluir a operação.");
+    }
+
+    function iniciar(sessao) {
+        if (estado.inicializado) return;
+        estado.inicializado = true;
+        if (!authService.temNivel(sessao.papel, "editor")) return;
+        el.novo.hidden = false;
+        ligarEventos();
+        limparFormulario();
+        carregarPublicacoes();
+    }
+
+    ui.quandoPronto(iniciar);
 })();

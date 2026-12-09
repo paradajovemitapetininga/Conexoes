@@ -2,20 +2,10 @@
 -- Conexões Polo 1 — MIGRATIONS COMPLETAS (arquivo único)
 -- -----------------------------------------------------------------------------
 -- Para aplicar: Supabase → SQL Editor → New query → cole este arquivo → Run.
--- Idempotente: pode ser executado mais de uma vez sem efeito colateral.
--- Não apaga nem sobrescreve dados existentes de oficinas, horarios,
--- categorias e professores.
---
--- Este arquivo é a concatenação, na ordem, de:
---   • migrations/20260101000000_admin_papeis_auditoria.sql
---   • migrations/20260101000100_colunas_e_slug.sql
---   • migrations/20260101000200_rls_publica_e_admin.sql
---   • migrations/20260101000300_admin_operacoes.sql
---   • migrations/20260201000000_cms_colunas_oficinas.sql
---   • migrations/20260201000100_cms_campos_e_admin_operacoes.sql
---   • migrations/20260201000200_cms_status_e_dia.sql
---   • migrations/20260201000300_storage_catalogo_cursos.sql
---   • migrations/20260201000400_semente_catalogo.sql
+-- Contém as migrations versionadas em supabase/migrations/, na ordem.
+-- Para instalações existentes, prefira scripts/aplicar-migrations.mjs ou
+-- aplique somente a migration ainda pendente pelo fluxo já adotado no projeto.
+-- Não contém chave de serviço nem credenciais.
 -- =============================================================================
 
 
@@ -152,7 +142,6 @@ $$;
 
 revoke all on function public.admin_limpar_confirmacoes() from public, anon, authenticated;
 grant execute on function public.admin_limpar_confirmacoes() to service_role;
-
 
 -- #############################################################################
 -- ## 20260101000100_colunas_e_slug.sql
@@ -330,7 +319,6 @@ create index if not exists horarios_ativo_idx     on public.horarios (ativo);
 create index if not exists oficinas_categoria_idx on public.oficinas (categoria_id);
 create index if not exists oficinas_ativo_idx     on public.oficinas (ativo);
 
-
 -- #############################################################################
 -- ## 20260101000200_rls_publica_e_admin.sql
 -- #############################################################################
@@ -488,7 +476,6 @@ $$;
 -- Deve listar as políticas criadas:
 --   select tablename, policyname, cmd, roles from pg_policies
 --    where schemaname = 'public' order by tablename, policyname;
-
 
 -- #############################################################################
 -- ## 20260101000300_admin_operacoes.sql
@@ -1220,7 +1207,6 @@ grant execute on function public.admin_executar(text, text, jsonb) to authentica
 comment on function public.admin_executar(text, text, jsonb) is
     'Executa uma operação administrativa. Exige papel (administrador/editor) e token de reautenticação de uso único.';
 
-
 -- #############################################################################
 -- ## 20260201000000_cms_colunas_oficinas.sql
 -- #############################################################################
@@ -1387,7 +1373,6 @@ update public.oficinas o
 --   select nome, slug, ativo, exige_agendamento,
 --          descricao_curta is not null as tem_resumo
 --     from public.oficinas order by nome;
-
 
 -- #############################################################################
 -- ## 20260201000100_cms_campos_e_admin_operacoes.sql
@@ -2230,7 +2215,6 @@ grant execute on function public.admin_executar(text, text, jsonb) to authentica
 comment on function public.admin_executar(text, text, jsonb) is
     'Executa uma operação administrativa. Exige papel (administrador/editor) e token de reautenticação de uso único.';
 
-
 -- #############################################################################
 -- ## 20260201000200_cms_status_e_dia.sql
 -- #############################################################################
@@ -2308,7 +2292,6 @@ alter table public.horarios drop constraint if exists horarios_check;
 alter table public.horarios add constraint horarios_check
     check (hora_fim >= hora_inicio);
 
-
 -- #############################################################################
 -- ## 20260201000300_storage_catalogo_cursos.sql
 -- #############################################################################
@@ -2380,7 +2363,6 @@ create policy "catalogo_cursos_leitura_publica"
 --   select policyname, cmd, roles from pg_policies
 --    where schemaname = 'storage' and tablename = 'objects'
 --      and policyname like 'catalogo_cursos%';
-
 
 -- #############################################################################
 -- ## 20260201000400_semente_catalogo.sql
@@ -3556,3 +3538,1005 @@ update public.oficinas o
 --          (select count(*) from public.professores) as professores,
 --          (select count(*) from public.oficinas)     as cursos,
 --          (select count(*) from public.horarios)     as horarios;
+
+-- #############################################################################
+-- ## 20260201000500_cms_reativar_curso.sql
+-- #############################################################################
+
+-- =============================================================================
+-- Conexões Polo 1 — CMS, PARTE 4: reativar o curso traz as turmas de volta
+-- -----------------------------------------------------------------------------
+-- O que esta migration faz
+--   Corrige public.admin_executar na acao reativar_curso.
+--
+--   A acao arquivar_curso tambem arquiva os horarios ligados ao curso (para
+--   que nenhum horario continue publico sem o curso). A acao reativar_curso,
+--   porem, so ligava o curso de novo: as turmas continuavam arquivadas e o
+--   curso voltava publicado sem nenhuma turma no site.
+--
+--   Agora reativar_curso volta as turmas junto com o curso.
+--
+-- Observacao
+--   A reativacao traz de volta todas as turmas do curso que estavam
+--   arquivadas, inclusive as que o administrador tinha arquivado uma a uma
+--   antes. Se for preciso deixar alguma de fora, o administrador arquiva a
+--   turma de novo pela tela de Horarios.
+--
+-- Idempotente: pode rodar mais de uma vez.
+-- Execucao: Supabase → SQL Editor → colar → Run.
+-- =============================================================================
+
+create or replace function public.admin_executar(
+    p_token_hash text,
+    p_acao       text,
+    p_dados      jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+    v_uid     uuid := auth.uid();
+    v_papel   text := public.papel_atual();
+    v_conf    uuid;
+    v_id      bigint;
+    v_id2     bigint;
+    v_oficina bigint;
+    v_prof    bigint;
+    v_nome    text;
+    v_slug    text;
+    v_antes   jsonb;
+    v_depois  jsonb;
+    v_result  jsonb;
+    v_dia     smallint;
+    v_inicio  time;
+    v_fim     time;
+    v_qtd     integer;
+    v_status  text;
+begin
+    -- 3.1 Permissão ------------------------------------------------------
+    if v_papel not in ('administrador', 'editor') then
+        raise exception 'permissao_negada' using errcode = '42501', hint = 'permissao_negada';
+    end if;
+
+    -- 3.2 Confirmação de senha -------------------------------------------
+    if p_token_hash is null or btrim(p_token_hash) = '' then
+        raise exception 'confirmacao_ausente' using errcode = '22023', hint = 'confirmacao_ausente';
+    end if;
+
+    select id into v_conf
+      from public.admin_confirmacoes
+     where token_hash = btrim(p_token_hash)
+       and usuario_id = v_uid
+       and usado_em is null
+       and expira_em > now()
+     for update;
+
+    if not found then
+        raise exception 'confirmacao_invalida' using errcode = '22023', hint = 'confirmacao_invalida';
+    end if;
+
+    if p_dados is null then
+        p_dados := '{}'::jsonb;
+    end if;
+
+    -- 3.3 Execução por ação ----------------------------------------------
+    if p_acao = 'criar_curso' then
+        v_nome := btrim(coalesce(p_dados ->> 'nome', ''));
+        if v_nome = '' or length(v_nome) > 120 then
+            raise exception 'nome_invalido' using errcode = '22023', hint = 'nome_invalido';
+        end if;
+
+        v_id := public.bigint_ou_null(p_dados ->> 'categoria_id');
+        if v_id is null or not exists (select 1 from public.categorias where id = v_id) then
+            raise exception 'categoria_invalida' using errcode = '22023', hint = 'categoria_invalida';
+        end if;
+
+        v_slug := public.slug_unico(v_nome);
+
+        insert into public.oficinas (
+            nome, slug, categoria_id,
+            descricao, descricao_curta, publico_alvo, faixa_etaria,
+            diferencial, o_que_levar,
+            imagem_path, imagem_alt, objetivos, orientacoes,
+            exige_agendamento,
+            cor_destaque, cor_periodo, cor_vagas, cor_vagas_destaque,
+            ativo
+        ) values (
+            v_nome,
+            v_slug,
+            v_id,
+            public.texto_ou_null(p_dados ->> 'descricao',         8000, 'descricao'),
+            public.texto_ou_null(p_dados ->> 'descricao_curta',   300, 'descricao_curta'),
+            public.texto_ou_null(p_dados ->> 'publico_alvo',      300, 'publico_alvo'),
+            public.texto_ou_null(p_dados ->> 'faixa_etaria',      120, 'faixa_etaria'),
+            public.texto_ou_null(p_dados ->> 'diferencial',      2000, 'diferencial'),
+            public.texto_ou_null(p_dados ->> 'o_que_levar',      2000, 'o_que_levar'),
+            public.caminho_imagem_ou_null(p_dados ->> 'imagem_path'),
+            public.texto_ou_null(p_dados ->> 'imagem_alt',        300, 'imagem_alt'),
+            public.texto_ou_null(p_dados ->> 'objetivos',        3000, 'objetivos'),
+            public.texto_ou_null(p_dados ->> 'orientacoes',      3000, 'orientacoes'),
+            coalesce(public.booleano_ou_null(p_dados ->> 'exige_agendamento'), false),
+            public.cor_ou_null(p_dados ->> 'cor_destaque',       'cor_destaque'),
+            public.cor_ou_null(p_dados ->> 'cor_periodo',        'cor_periodo'),
+            public.cor_ou_null(p_dados ->> 'cor_vagas',          'cor_vagas'),
+            public.cor_ou_null(p_dados ->> 'cor_vagas_destaque', 'cor_vagas_destaque'),
+            coalesce(public.booleano_ou_null(p_dados ->> 'ativo'), true)
+        )
+        returning id, nome, slug into v_id, v_nome, v_slug;
+
+        v_depois := to_jsonb((select o from public.oficinas o where o.id = v_id));
+
+        perform public.admin_auditar(
+            'criar', 'oficinas', v_id::text, v_nome,
+            'Curso criado: ' || v_nome, null, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'slug', v_slug, 'nome', v_nome, 'dados', v_depois);
+
+    elsif p_acao = 'atualizar_curso' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        if v_id is null then
+            raise exception 'id_invalido' using errcode = '22023', hint = 'id_invalido';
+        end if;
+
+        select to_jsonb(o) into v_antes from public.oficinas o where o.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        if p_dados ? 'categoria_id' then
+            v_id2 := public.bigint_ou_null(p_dados ->> 'categoria_id');
+            if v_id2 is null or not exists (select 1 from public.categorias where id = v_id2) then
+                raise exception 'categoria_invalida' using errcode = '22023', hint = 'categoria_invalida';
+            end if;
+        end if;
+
+        -- Cada campo opcional só é trocado quando a chave está presente no
+        -- pedido. Texto vazio limpa o campo (grava null).
+        update public.oficinas o
+           set nome        = coalesce(nullif(btrim(coalesce(p_dados ->> 'nome', '')), ''), o.nome),
+               descricao   = case when p_dados ? 'descricao'
+                                   then public.texto_ou_null(p_dados ->> 'descricao', 8000, 'descricao')
+                                   else o.descricao end,
+               descricao_curta = case when p_dados ? 'descricao_curta'
+                                   then public.texto_ou_null(p_dados ->> 'descricao_curta', 300, 'descricao_curta')
+                                   else o.descricao_curta end,
+               publico_alvo = case when p_dados ? 'publico_alvo'
+                                   then public.texto_ou_null(p_dados ->> 'publico_alvo', 300, 'publico_alvo')
+                                   else o.publico_alvo end,
+               faixa_etaria = case when p_dados ? 'faixa_etaria'
+                                   then public.texto_ou_null(p_dados ->> 'faixa_etaria', 120, 'faixa_etaria')
+                                   else o.faixa_etaria end,
+               diferencial = case when p_dados ? 'diferencial'
+                                   then public.texto_ou_null(p_dados ->> 'diferencial', 2000, 'diferencial')
+                                   else o.diferencial end,
+               o_que_levar = case when p_dados ? 'o_que_levar'
+                                   then public.texto_ou_null(p_dados ->> 'o_que_levar', 2000, 'o_que_levar')
+                                   else o.o_que_levar end,
+               imagem_path = case when p_dados ? 'imagem_path'
+                                   then public.caminho_imagem_ou_null(p_dados ->> 'imagem_path')
+                                   else o.imagem_path end,
+               imagem_alt = case when p_dados ? 'imagem_alt'
+                                   then public.texto_ou_null(p_dados ->> 'imagem_alt', 300, 'imagem_alt')
+                                   else o.imagem_alt end,
+               objetivos = case when p_dados ? 'objetivos'
+                                   then public.texto_ou_null(p_dados ->> 'objetivos', 3000, 'objetivos')
+                                   else o.objetivos end,
+               orientacoes = case when p_dados ? 'orientacoes'
+                                   then public.texto_ou_null(p_dados ->> 'orientacoes', 3000, 'orientacoes')
+                                   else o.orientacoes end,
+               exige_agendamento = case when p_dados ? 'exige_agendamento'
+                                   then coalesce(public.booleano_ou_null(p_dados ->> 'exige_agendamento'), o.exige_agendamento)
+                                   else o.exige_agendamento end,
+               cor_destaque = case when p_dados ? 'cor_destaque'
+                                   then public.cor_ou_null(p_dados ->> 'cor_destaque', 'cor_destaque')
+                                   else o.cor_destaque end,
+               cor_periodo = case when p_dados ? 'cor_periodo'
+                                   then public.cor_ou_null(p_dados ->> 'cor_periodo', 'cor_periodo')
+                                   else o.cor_periodo end,
+               cor_vagas = case when p_dados ? 'cor_vagas'
+                                   then public.cor_ou_null(p_dados ->> 'cor_vagas', 'cor_vagas')
+                                   else o.cor_vagas end,
+               cor_vagas_destaque = case when p_dados ? 'cor_vagas_destaque'
+                                   then public.cor_ou_null(p_dados ->> 'cor_vagas_destaque', 'cor_vagas_destaque')
+                                   else o.cor_vagas_destaque end,
+               categoria_id = case when p_dados ? 'categoria_id'
+                                   then v_id2
+                                   else o.categoria_id end,
+               ativo       = case when p_dados ? 'ativo'
+                                   then coalesce(public.booleano_ou_null(p_dados ->> 'ativo'), o.ativo)
+                                   else o.ativo end
+         where o.id = v_id
+        returning to_jsonb(o) into v_depois;
+
+        perform public.admin_auditar(
+            'atualizar', 'oficinas', v_id::text, v_depois ->> 'nome',
+            'Curso atualizado: ' || coalesce(v_depois ->> 'nome', '')
+                || coalesce(
+                    ' (' || nullif(btrim(coalesce(p_dados ->> 'motivo', '')), '') || ')',
+                    ''
+                ),
+            v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'arquivar_curso' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(o) into v_antes from public.oficinas o where o.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        -- Arquivar o curso também arquiva os horários ligados a ele,
+        -- para que nenhum horário continue público sem o curso.
+        update public.horarios set ativo = false where oficina_id = v_id and ativo;
+        update public.oficinas o set ativo = false where o.id = v_id returning to_jsonb(o) into v_depois;
+
+        perform public.admin_auditar(
+            'arquivar', 'oficinas', v_id::text, v_depois ->> 'nome',
+            'Curso arquivado: ' || coalesce(v_depois ->> 'nome', ''), v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'reativar_curso' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(o) into v_antes from public.oficinas o where o.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        update public.oficinas o set ativo = true where o.id = v_id returning to_jsonb(o) into v_depois;
+
+        -- Reativar o curso traz de volta as turmas que foram arquivadas
+        -- junto com ele (a operacao arquivar_curso arquiva os horarios
+        -- ligados). Sem esta linha, o curso voltava publicado mas sem
+        -- nenhuma turma no site.
+        update public.horarios set ativo = true where oficina_id = v_id and not ativo;
+
+        perform public.admin_auditar(
+            'reativar', 'oficinas', v_id::text, v_depois ->> 'nome',
+            'Curso reativado: ' || coalesce(v_depois ->> 'nome', ''), v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'excluir_curso' then
+        if v_papel <> 'administrador' then
+            raise exception 'permissao_negada' using errcode = '42501', hint = 'permissao_negada';
+        end if;
+
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(o) into v_antes from public.oficinas o where o.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        select count(*) into v_qtd from public.horarios where oficina_id = v_id;
+        if v_qtd > 0 then
+            raise exception 'curso_com_horarios' using errcode = '22023', hint = 'curso_com_horarios';
+        end if;
+
+        delete from public.oficinas where id = v_id;
+
+        perform public.admin_auditar(
+            'excluir', 'oficinas', v_id::text, v_antes ->> 'nome',
+            'Curso excluído: ' || coalesce(v_antes ->> 'nome', ''), v_antes, null
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id);
+
+    elsif p_acao = 'criar_horario' then
+        v_id := public.bigint_ou_null(p_dados ->> 'oficina_id');
+        if v_id is null or not exists (select 1 from public.oficinas where id = v_id) then
+            raise exception 'oficina_invalida' using errcode = '22023', hint = 'oficina_invalida';
+        end if;
+
+        if public.bigint_ou_null(nullif(p_dados ->> 'professor_id', '')) is not null then
+            v_prof := public.bigint_ou_null(p_dados ->> 'professor_id');
+            if not exists (select 1 from public.professores where id = v_prof) then
+                raise exception 'professor_invalido' using errcode = '22023', hint = 'professor_invalido';
+            end if;
+        else
+            v_prof := null;
+        end if;
+
+        v_dia := public.smallint_ou_null(p_dados ->> 'dia_semana');
+        if v_dia is null or v_dia < 0 or v_dia > 6 then
+            raise exception 'dia_invalido' using errcode = '22023', hint = 'dia_invalido';
+        end if;
+
+        v_inicio := public.time_ou_null(p_dados ->> 'hora_inicio');
+        v_fim    := public.time_ou_null(p_dados ->> 'hora_fim');
+        if v_inicio is null or v_fim is null then
+            raise exception 'horario_invalido' using errcode = '22023', hint = 'horario_invalido';
+        end if;
+        if v_fim <= v_inicio then
+            raise exception 'horario_invalido' using errcode = '22023', hint = 'horario_invalido';
+        end if;
+
+        v_status := nullif(btrim(coalesce(p_dados ->> 'status', '')), '');
+        if v_status is null then
+            v_status := 'Vagas disponíveis';
+        end if;
+
+        insert into public.horarios (
+            oficina_id, professor_id, dia_semana, hora_inicio, hora_fim, status, observacao, ativo
+        ) values (
+            v_id, v_prof, v_dia, v_inicio, v_fim, v_status,
+            nullif(btrim(coalesce(p_dados ->> 'observacao', '')), ''),
+            coalesce((p_dados ->> 'ativo')::boolean, true)
+        )
+        returning id into v_id2;
+
+        select to_jsonb(h) into v_depois from public.horarios h where h.id = v_id2;
+
+        perform public.admin_auditar(
+            'criar', 'horarios', v_id2::text, v_depois ->> 'status',
+            'Horário criado', null, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id2, 'dados', v_depois);
+
+    elsif p_acao = 'atualizar_horario' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(h) into v_antes from public.horarios h where h.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        if p_dados ? 'oficina_id' then
+            v_oficina := public.bigint_ou_null(p_dados ->> 'oficina_id');
+            if v_oficina is null or not exists (select 1 from public.oficinas where id = v_oficina) then
+                raise exception 'oficina_invalida' using errcode = '22023', hint = 'oficina_invalida';
+            end if;
+        end if;
+
+        if p_dados ? 'professor_id' then
+            v_prof := public.bigint_ou_null(p_dados ->> 'professor_id');
+            if v_prof is not null and not exists (select 1 from public.professores where id = v_prof) then
+                raise exception 'professor_invalido' using errcode = '22023', hint = 'professor_invalido';
+            end if;
+        end if;
+
+        if p_dados ? 'dia_semana' then
+            v_dia := public.smallint_ou_null(p_dados ->> 'dia_semana');
+            if v_dia is null or v_dia < 0 or v_dia > 6 then
+                raise exception 'dia_invalido' using errcode = '22023', hint = 'dia_invalido';
+            end if;
+        end if;
+
+        if p_dados ? 'hora_inicio' or p_dados ? 'hora_fim' then
+            v_inicio := coalesce(public.time_ou_null(p_dados ->> 'hora_inicio'), (v_antes ->> 'hora_inicio')::time);
+            v_fim    := coalesce(public.time_ou_null(p_dados ->> 'hora_fim'),    (v_antes ->> 'hora_fim')::time);
+            if v_inicio is null or v_fim is null or v_fim <= v_inicio then
+                raise exception 'horario_invalido' using errcode = '22023', hint = 'horario_invalido';
+            end if;
+        end if;
+
+        update public.horarios h
+           set oficina_id   = case when p_dados ? 'oficina_id' then v_oficina else h.oficina_id end,
+               professor_id = case when p_dados ? 'professor_id' then v_prof else h.professor_id end,
+               dia_semana   = case when p_dados ? 'dia_semana' then v_dia else h.dia_semana end,
+               hora_inicio  = case when p_dados ? 'hora_inicio' then v_inicio else h.hora_inicio end,
+               hora_fim     = case when p_dados ? 'hora_fim' then v_fim else h.hora_fim end,
+               status       = case when p_dados ? 'status'
+                                   then coalesce(nullif(btrim(coalesce(p_dados ->> 'status', '')), ''), h.status)
+                                   else h.status end,
+               observacao   = case when p_dados ? 'observacao'
+                                   then nullif(btrim(coalesce(p_dados ->> 'observacao', '')), '')
+                                   else h.observacao end,
+               ativo        = case when p_dados ? 'ativo'
+                                   then coalesce((p_dados ->> 'ativo')::boolean, h.ativo)
+                                   else h.ativo end
+         where h.id = v_id
+        returning to_jsonb(h) into v_depois;
+
+        perform public.admin_auditar(
+            'atualizar', 'horarios', v_id::text, v_depois ->> 'status',
+            'Horário atualizado', v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'arquivar_horario' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(h) into v_antes from public.horarios h where h.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        update public.horarios h set ativo = false where h.id = v_id returning to_jsonb(h) into v_depois;
+
+        perform public.admin_auditar(
+            'arquivar', 'horarios', v_id::text, v_depois ->> 'status',
+            'Horário arquivado', v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'reativar_horario' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(h) into v_antes from public.horarios h where h.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        update public.horarios h set ativo = true where h.id = v_id returning to_jsonb(h) into v_depois;
+
+        perform public.admin_auditar(
+            'reativar', 'horarios', v_id::text, v_depois ->> 'status',
+            'Horário reativado', v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'excluir_horario' then
+        if v_papel <> 'administrador' then
+            raise exception 'permissao_negada' using errcode = '42501', hint = 'permissao_negada';
+        end if;
+
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(h) into v_antes from public.horarios h where h.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        delete from public.horarios where id = v_id;
+
+        perform public.admin_auditar(
+            'excluir', 'horarios', v_id::text, v_antes ->> 'status',
+            'Horário excluído', v_antes, null
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id);
+
+    elsif p_acao = 'criar_categoria' then
+        v_nome := btrim(coalesce(p_dados ->> 'nome', ''));
+        if v_nome = '' or length(v_nome) > 80 then
+            raise exception 'nome_invalido' using errcode = '22023', hint = 'nome_invalido';
+        end if;
+
+        insert into public.categorias (nome, ativo)
+        values (v_nome, coalesce((p_dados ->> 'ativo')::boolean, true))
+        returning id, nome into v_id, v_nome;
+
+        v_depois := to_jsonb((select c from public.categorias c where c.id = v_id));
+
+        perform public.admin_auditar(
+            'criar', 'categorias', v_id::text, v_nome,
+            'Categoria criada: ' || v_nome, null, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'atualizar_categoria' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(c) into v_antes from public.categorias c where c.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        update public.categorias c
+           set nome  = coalesce(nullif(btrim(coalesce(p_dados ->> 'nome', '')), ''), c.nome),
+               ativo = case when p_dados ? 'ativo'
+                            then coalesce((p_dados ->> 'ativo')::boolean, c.ativo)
+                            else c.ativo end
+         where c.id = v_id
+        returning to_jsonb(c) into v_depois;
+
+        perform public.admin_auditar(
+            'atualizar', 'categorias', v_id::text, v_depois ->> 'nome',
+            'Categoria atualizada: ' || coalesce(v_depois ->> 'nome', ''), v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'arquivar_categoria' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(c) into v_antes from public.categorias c where c.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        -- Não é possível arquivar a categoria que está em uso por cursos ativos.
+        if exists (select 1 from public.oficinas o where o.categoria_id = v_id and o.ativo) then
+            raise exception 'categoria_em_uso' using errcode = '22023', hint = 'categoria_em_uso';
+        end if;
+
+        update public.categorias c set ativo = false where c.id = v_id returning to_jsonb(c) into v_depois;
+
+        perform public.admin_auditar(
+            'arquivar', 'categorias', v_id::text, v_depois ->> 'nome',
+            'Categoria arquivada: ' || coalesce(v_depois ->> 'nome', ''), v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'reativar_categoria' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(c) into v_antes from public.categorias c where c.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        update public.categorias c set ativo = true where c.id = v_id returning to_jsonb(c) into v_depois;
+
+        perform public.admin_auditar(
+            'reativar', 'categorias', v_id::text, v_depois ->> 'nome',
+            'Categoria reativada: ' || coalesce(v_depois ->> 'nome', ''), v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'excluir_categoria' then
+        if v_papel <> 'administrador' then
+            raise exception 'permissao_negada' using errcode = '42501', hint = 'permissao_negada';
+        end if;
+
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(c) into v_antes from public.categorias c where c.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        if exists (select 1 from public.oficinas o where o.categoria_id = v_id) then
+            raise exception 'categoria_em_uso' using errcode = '22023', hint = 'categoria_em_uso';
+        end if;
+
+        delete from public.categorias where id = v_id;
+
+        perform public.admin_auditar(
+            'excluir', 'categorias', v_id::text, v_antes ->> 'nome',
+            'Categoria excluída: ' || coalesce(v_antes ->> 'nome', ''), v_antes, null
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id);
+
+    elsif p_acao = 'criar_professor' then
+        v_nome := btrim(coalesce(p_dados ->> 'nome', ''));
+        if v_nome = '' or length(v_nome) > 120 then
+            raise exception 'nome_invalido' using errcode = '22023', hint = 'nome_invalido';
+        end if;
+
+        insert into public.professores (nome, ativo)
+        values (v_nome, coalesce((p_dados ->> 'ativo')::boolean, true))
+        returning id, nome into v_id, v_nome;
+
+        v_depois := to_jsonb((select p from public.professores p where p.id = v_id));
+
+        perform public.admin_auditar(
+            'criar', 'professores', v_id::text, v_nome,
+            'Professor cadastrado: ' || v_nome, null, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'atualizar_professor' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(p) into v_antes from public.professores p where p.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        update public.professores p
+           set nome  = coalesce(nullif(btrim(coalesce(p_dados ->> 'nome', '')), ''), p.nome),
+               ativo = case when p_dados ? 'ativo'
+                            then coalesce((p_dados ->> 'ativo')::boolean, p.ativo)
+                            else p.ativo end
+         where p.id = v_id
+        returning to_jsonb(p) into v_depois;
+
+        perform public.admin_auditar(
+            'atualizar', 'professores', v_id::text, v_depois ->> 'nome',
+            'Professor atualizado: ' || coalesce(v_depois ->> 'nome', ''), v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'arquivar_professor' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(p) into v_antes from public.professores p where p.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        -- Arquivar um professor não pode deixar horário público sem professor.
+        if exists (
+            select 1 from public.horarios h
+             where h.professor_id = v_id and h.ativo
+               and exists (select 1 from public.oficinas o where o.id = h.oficina_id and o.ativo)
+        ) then
+            raise exception 'professor_em_uso' using errcode = '22023', hint = 'professor_em_uso';
+        end if;
+
+        update public.professores p set ativo = false where p.id = v_id returning to_jsonb(p) into v_depois;
+
+        perform public.admin_auditar(
+            'arquivar', 'professores', v_id::text, v_depois ->> 'nome',
+            'Professor arquivado: ' || coalesce(v_depois ->> 'nome', ''), v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'reativar_professor' then
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(p) into v_antes from public.professores p where p.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        update public.professores p set ativo = true where p.id = v_id returning to_jsonb(p) into v_depois;
+
+        perform public.admin_auditar(
+            'reativar', 'professores', v_id::text, v_depois ->> 'nome',
+            'Professor reativado: ' || coalesce(v_depois ->> 'nome', ''), v_antes, v_depois
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'excluir_professor' then
+        if v_papel <> 'administrador' then
+            raise exception 'permissao_negada' using errcode = '42501', hint = 'permissao_negada';
+        end if;
+
+        v_id := public.bigint_ou_null(p_dados ->> 'id');
+        select to_jsonb(p) into v_antes from public.professores p where p.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        if exists (select 1 from public.horarios h where h.professor_id = v_id) then
+            raise exception 'professor_em_uso' using errcode = '22023', hint = 'professor_em_uso';
+        end if;
+
+        delete from public.professores where id = v_id;
+
+        perform public.admin_auditar(
+            'excluir', 'professores', v_id::text, v_antes ->> 'nome',
+            'Professor excluído: ' || coalesce(v_antes ->> 'nome', ''), v_antes, null
+        );
+
+        v_result := jsonb_build_object('ok', true, 'id', v_id);
+
+    else
+        raise exception 'acao_invalida' using errcode = '22023', hint = 'acao_invalida';
+    end if;
+
+    -- 3.4 Consome o token (uso único) ------------------------------------
+    update public.admin_confirmacoes set usado_em = now() where id = v_conf;
+
+    return v_result;
+end;
+$$;
+
+
+
+revoke all on function public.admin_executar(text, text, jsonb) from public, anon;
+grant execute on function public.admin_executar(text, text, jsonb) to authenticated;
+
+comment on function public.admin_executar(text, text, jsonb) is
+    'Executa uma operacao administrativa. Exige papel (administrador/editor) e token de reautenticacao de uso unico.';
+
+-- #############################################################################
+-- ## 20261209000000_mural_publicacoes.sql
+-- #############################################################################
+
+-- Mural de comunicados: persistência, leitura pública com validade e escrita
+-- administrativa exclusivamente pelo fluxo admin-ops -> admin_executar.
+
+create table if not exists public.mural_publicacoes (
+    id uuid primary key default gen_random_uuid(),
+    titulo text not null check (length(btrim(titulo)) between 1 and 180),
+    resumo text not null check (length(btrim(resumo)) between 1 and 500),
+    conteudo text not null check (length(btrim(conteudo)) between 1 and 20000),
+    categoria text not null check (categoria in ('evento', 'informacao', 'aviso', 'outros')),
+    classificacao_visual text not null check (classificacao_visual in ('informacao', 'evento_festival', 'aviso', 'cancelamento')),
+    status text not null default 'rascunho' check (status in ('rascunho', 'publicado', 'arquivado')),
+    criado_em timestamptz not null default now(),
+    atualizado_em timestamptz not null default now(),
+    data_publicacao timestamptz not null default now(),
+    data_expiracao timestamptz,
+    destaque_semana boolean not null default false,
+    ordem_exibicao integer not null default 0,
+    criado_por uuid references auth.users(id) on delete set null,
+    atualizado_por uuid references auth.users(id) on delete set null,
+    constraint mural_publicacoes_periodo_valido
+        check (data_expiracao is null or data_expiracao >= data_publicacao)
+);
+
+comment on table public.mural_publicacoes is
+    'Comunicados do Mural Digital público; alterações administrativas passam por admin-ops e admin_executar.';
+
+create index if not exists mural_publicacoes_status_idx
+    on public.mural_publicacoes (status, data_publicacao desc);
+create index if not exists mural_publicacoes_periodo_idx
+    on public.mural_publicacoes (data_publicacao, data_expiracao);
+create index if not exists mural_publicacoes_destaque_idx
+    on public.mural_publicacoes (ordem_exibicao, data_publicacao desc)
+    where status = 'publicado' and destaque_semana;
+
+alter table public.mural_publicacoes enable row level security;
+
+drop policy if exists mural_publicacoes_leitura_publica_ou_editor on public.mural_publicacoes;
+create policy mural_publicacoes_leitura_publica_ou_editor
+    on public.mural_publicacoes
+    for select to anon, authenticated
+    using (
+        public.e_editor()
+        or (
+            status = 'publicado'
+            and data_publicacao <= now()
+            and (data_expiracao is null or data_expiracao >= now())
+        )
+    );
+
+revoke all on public.mural_publicacoes from public, anon, authenticated;
+grant select on public.mural_publicacoes to anon, authenticated;
+-- Nenhuma política de escrita para anon/authenticated. As escritas abaixo só
+-- podem ser alcançadas pelo RPC autorizado depois da reautenticação no servidor.
+
+create or replace function public.mural_publicacoes_atualizar_timestamps()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+    new.atualizado_em := now();
+    new.atualizado_por := auth.uid();
+    return new;
+end;
+$$;
+
+drop trigger if exists trg_mural_publicacoes_atualizar_timestamps on public.mural_publicacoes;
+create trigger trg_mural_publicacoes_atualizar_timestamps
+    before update on public.mural_publicacoes
+    for each row execute function public.mural_publicacoes_atualizar_timestamps();
+
+-- O site assina as mudanças desta tabela e atualiza o mural sem novo deploy.
+do $$
+begin
+    if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+        create publication supabase_realtime;
+    end if;
+    alter table public.mural_publicacoes replica identity full;
+    if not exists (
+        select 1 from pg_publication_tables
+         where pubname = 'supabase_realtime'
+           and schemaname = 'public'
+           and tablename = 'mural_publicacoes'
+    ) then
+        alter publication supabase_realtime add table public.mural_publicacoes;
+    end if;
+end;
+$$;
+
+-- Extensão segura de admin_executar: preserva integralmente o executor atual
+-- como rotina legada interna e roteia as novas ações do mural para uma rotina
+-- SECURITY DEFINER dedicada. O cliente e a Edge Function mantêm o mesmo RPC.
+do $$
+begin
+    if to_regprocedure('public.admin_executar_legado(text,text,jsonb)') is null then
+        if to_regprocedure('public.admin_executar(text,text,jsonb)') is null then
+            raise exception 'A função public.admin_executar esperada não existe.';
+        end if;
+        execute 'alter function public.admin_executar(text, text, jsonb) rename to admin_executar_legado';
+    end if;
+end;
+$$;
+
+create or replace function public.admin_mural_executar(
+    p_token_hash text,
+    p_acao text,
+    p_dados jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+    v_uid uuid := auth.uid();
+    v_conf uuid;
+    v_id uuid;
+    v_titulo text;
+    v_resumo text;
+    v_conteudo text;
+    v_categoria text;
+    v_classificacao text;
+    v_status text;
+    v_data_publicacao timestamptz;
+    v_data_expiracao timestamptz;
+    v_destaque boolean;
+    v_ordem integer;
+    v_antes jsonb;
+    v_depois jsonb;
+    v_result jsonb;
+begin
+    if not public.e_editor() then
+        raise exception 'permissao_negada' using errcode = '42501', hint = 'permissao_negada';
+    end if;
+
+    if p_token_hash is null or btrim(p_token_hash) = '' then
+        raise exception 'confirmacao_ausente' using errcode = '22023', hint = 'confirmacao_ausente';
+    end if;
+
+    select id into v_conf
+      from public.admin_confirmacoes
+     where token_hash = btrim(p_token_hash)
+       and usuario_id = v_uid
+       and usado_em is null
+       and expira_em > now()
+     for update;
+    if not found then
+        raise exception 'confirmacao_invalida' using errcode = '22023', hint = 'confirmacao_invalida';
+    end if;
+
+    p_dados := coalesce(p_dados, '{}'::jsonb);
+
+    if p_acao in ('criar_publicacao', 'atualizar_publicacao') then
+        v_titulo := btrim(coalesce(p_dados ->> 'titulo', ''));
+        v_resumo := btrim(coalesce(p_dados ->> 'resumo', ''));
+        v_conteudo := btrim(coalesce(p_dados ->> 'conteudo', ''));
+        v_categoria := coalesce(p_dados ->> 'categoria', '');
+        v_classificacao := coalesce(p_dados ->> 'classificacao_visual', '');
+        v_status := coalesce(p_dados ->> 'status', 'rascunho');
+        v_data_publicacao := coalesce(nullif(p_dados ->> 'data_publicacao', '')::timestamptz, now());
+        v_data_expiracao := nullif(p_dados ->> 'data_expiracao', '')::timestamptz;
+        v_destaque := coalesce((p_dados ->> 'destaque_semana')::boolean, false);
+        v_ordem := coalesce(nullif(p_dados ->> 'ordem_exibicao', '')::integer, 0);
+
+        if length(v_titulo) not between 1 and 180 then
+            raise exception 'titulo_invalido' using errcode = '22023', hint = 'titulo_invalido';
+        end if;
+        if length(v_resumo) not between 1 and 500 then
+            raise exception 'resumo_invalido' using errcode = '22023', hint = 'resumo_invalido';
+        end if;
+        if length(v_conteudo) not between 1 and 20000 then
+            raise exception 'conteudo_invalido' using errcode = '22023', hint = 'conteudo_invalido';
+        end if;
+        if v_categoria not in ('evento', 'informacao', 'aviso', 'outros') then
+            raise exception 'categoria_invalida' using errcode = '22023', hint = 'categoria_invalida';
+        end if;
+        if v_classificacao not in ('informacao', 'evento_festival', 'aviso', 'cancelamento') then
+            raise exception 'classificacao_invalida' using errcode = '22023', hint = 'classificacao_invalida';
+        end if;
+        if v_status not in ('rascunho', 'publicado') then
+            raise exception 'status_invalido' using errcode = '22023', hint = 'status_invalido';
+        end if;
+        if v_data_expiracao is not null and v_data_expiracao < v_data_publicacao then
+            raise exception 'periodo_invalido' using errcode = '22023', hint = 'periodo_invalido';
+        end if;
+
+        if p_acao = 'criar_publicacao' then
+            insert into public.mural_publicacoes as m (
+                titulo, resumo, conteudo, categoria, classificacao_visual, status,
+                data_publicacao, data_expiracao, destaque_semana, ordem_exibicao,
+                criado_por, atualizado_por
+            ) values (
+                v_titulo, v_resumo, v_conteudo, v_categoria, v_classificacao, v_status,
+                v_data_publicacao, v_data_expiracao, v_destaque, v_ordem, v_uid, v_uid
+            ) returning m.id, to_jsonb(m) into v_id, v_depois;
+
+            perform public.admin_auditar(
+                'criar', 'mural_publicacoes', v_id::text, v_titulo,
+                'Comunicado criado: ' || v_titulo, null, v_depois
+            );
+            v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+        else
+            v_id := nullif(p_dados ->> 'id', '')::uuid;
+            if v_id is null then
+                raise exception 'id_invalido' using errcode = '22023', hint = 'id_invalido';
+            end if;
+            select to_jsonb(m) into v_antes from public.mural_publicacoes m where m.id = v_id;
+            if v_antes is null then
+                raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+            end if;
+
+            update public.mural_publicacoes m
+               set titulo = v_titulo,
+                   resumo = v_resumo,
+                   conteudo = v_conteudo,
+                   categoria = v_categoria,
+                   classificacao_visual = v_classificacao,
+                   status = v_status,
+                   data_publicacao = v_data_publicacao,
+                   data_expiracao = v_data_expiracao,
+                   destaque_semana = v_destaque,
+                   ordem_exibicao = v_ordem,
+                   atualizado_por = v_uid
+             where m.id = v_id
+             returning to_jsonb(m) into v_depois;
+
+            perform public.admin_auditar(
+                'atualizar', 'mural_publicacoes', v_id::text, v_titulo,
+                'Comunicado atualizado: ' || v_titulo, v_antes, v_depois
+            );
+            v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+        end if;
+
+    elsif p_acao in ('publicar_publicacao', 'despublicar_publicacao', 'arquivar_publicacao') then
+        v_id := nullif(p_dados ->> 'id', '')::uuid;
+        if v_id is null then
+            raise exception 'id_invalido' using errcode = '22023', hint = 'id_invalido';
+        end if;
+        select to_jsonb(m) into v_antes from public.mural_publicacoes m where m.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+
+        v_status := case p_acao
+            when 'publicar_publicacao' then 'publicado'
+            when 'despublicar_publicacao' then 'rascunho'
+            else 'arquivado'
+        end;
+        update public.mural_publicacoes m
+           set status = v_status,
+               atualizado_por = v_uid
+         where m.id = v_id
+         returning to_jsonb(m) into v_depois;
+
+        perform public.admin_auditar(
+            case v_status when 'publicado' then 'publicar' when 'rascunho' then 'despublicar' else 'arquivar' end,
+            'mural_publicacoes', v_id::text, v_depois ->> 'titulo',
+            'Comunicado ' || v_status || ': ' || coalesce(v_depois ->> 'titulo', ''), v_antes, v_depois
+        );
+        v_result := jsonb_build_object('ok', true, 'id', v_id, 'dados', v_depois);
+
+    elsif p_acao = 'excluir_publicacao' then
+        v_id := nullif(p_dados ->> 'id', '')::uuid;
+        if v_id is null then
+            raise exception 'id_invalido' using errcode = '22023', hint = 'id_invalido';
+        end if;
+        select to_jsonb(m) into v_antes from public.mural_publicacoes m where m.id = v_id;
+        if v_antes is null then
+            raise exception 'registro_inexistente' using errcode = 'P0002', hint = 'registro_inexistente';
+        end if;
+        delete from public.mural_publicacoes where id = v_id;
+        perform public.admin_auditar(
+            'excluir', 'mural_publicacoes', v_id::text, v_antes ->> 'titulo',
+            'Comunicado excluído: ' || coalesce(v_antes ->> 'titulo', ''), v_antes, null
+        );
+        v_result := jsonb_build_object('ok', true, 'id', v_id);
+    else
+        raise exception 'acao_invalida' using errcode = '22023', hint = 'acao_invalida';
+    end if;
+
+    update public.admin_confirmacoes set usado_em = now() where id = v_conf;
+    return v_result;
+end;
+$$;
+
+revoke all on function public.admin_mural_executar(text, text, jsonb) from public, anon, authenticated;
+
+create or replace function public.admin_executar(
+    p_token_hash text,
+    p_acao text,
+    p_dados jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+    if p_acao in (
+        'criar_publicacao', 'atualizar_publicacao', 'publicar_publicacao',
+        'despublicar_publicacao', 'arquivar_publicacao', 'excluir_publicacao'
+    ) then
+        return public.admin_mural_executar(p_token_hash, p_acao, p_dados);
+    end if;
+    return public.admin_executar_legado(p_token_hash, p_acao, p_dados);
+end;
+$$;
+
+revoke all on function public.admin_executar_legado(text, text, jsonb) from public, anon, authenticated;
+revoke all on function public.admin_executar(text, text, jsonb) from public, anon;
+grant execute on function public.admin_executar(text, text, jsonb) to authenticated;
+comment on function public.admin_executar(text, text, jsonb) is
+    'Executa operações administrativas do CMS. Roteia mural e catálogo com papel e confirmação de senha de uso único.';
+
+revoke all on function public.mural_publicacoes_atualizar_timestamps() from public, anon, authenticated;

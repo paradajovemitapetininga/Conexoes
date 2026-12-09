@@ -174,6 +174,19 @@ const api = (function () {
         return data ?? [];
     }
 
+    /** Lista todas as publicações para editores; RLS impede leitores de ver rascunhos. */
+    async function listarPublicacoes() {
+        const { data, error } = await cliente()
+            .from("mural_publicacoes")
+            .select("id,titulo,resumo,conteudo,categoria,classificacao_visual,status,criado_em,atualizado_em,data_publicacao,data_expiracao,destaque_semana,ordem_exibicao,criado_por,atualizado_por")
+            .order("ordem_exibicao", { ascending: true })
+            .order("criado_em", { ascending: false })
+            .limit(500);
+
+        if (error) throw erroDeLeitura(error, "Não foi possível carregar as publicações do mural.");
+        return data ?? [];
+    }
+
     /**
      * Histórico de alterações administrativas (somente administrador/editor).
      * @param {{ pagina?: number, porPagina?: number, acao?: string, tabela?: string, busca?: string }} opcoes
@@ -306,6 +319,7 @@ const api = (function () {
         removerImagem,
         listarCategorias,
         listarProfessores,
+        listarPublicacoes,
         listarAuditoria,
         buscarIndicadores,
         executar,
