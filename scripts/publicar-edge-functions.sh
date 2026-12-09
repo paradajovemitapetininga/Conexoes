@@ -8,19 +8,23 @@
 #
 # USO
 #   export SUPABASE_ACCESS_TOKEN='sbp_...'
+#   export CONFIRMAR_PUBLICACAO_SUPABASE='cuameefomltdijuygzoy'
 #   bash scripts/publicar-edge-functions.sh
 #
 # O script:
 #   1. faz o link com o projeto (pede a senha do banco, se faltar);
-#   2. publica admin-ops (verify_jwt LIGADO) e admin-usuarios (verify_jwt
-#      DESLIGADO — a função autoriza a si mesma; ver supabase/config.toml);
+#   2. publica admin-ops e admin-mural-anexos (verify_jwt LIGADO),
+#      admin-usuarios (verify_jwt DESLIGADO) e mural-publico-detalhe
+#      (verify_jwt DESLIGADO; endpoint público valida status/validade antes de
+#      emitir URLs privadas assinadas; ver configs por função);
 #   3. (opcional) define o segredo ADMIN_SETUP_TOKEN usado no 1º cadastro.
 #
 # SEM PAT? Use o caminho manual:
 #   Supabase → Edge Functions → Deploy a new function
-#     • nome: admin-ops        → cole supabase/functions/admin-ops/index.ts
-#     • nome: admin-usuarios  → cole supabase/functions/admin-usuarios/index.ts
-#     • Verify JWT: LIGADO em admin-ops, DESLIGADO em admin-usuarios
+#     • funções: admin-ops, admin-mural-anexos, admin-usuarios,
+#       mural-publico-detalhe (cole os respectivos index.ts)
+#     • Verify JWT: LIGADO em admin-ops/admin-mural-anexos; DESLIGADO em
+#       admin-usuarios/mural-publico-detalhe conforme config.toml por função
 #       (com Verify JWT ligado, o gateway bloqueia o bootstrap antes da
 #        função rodar — ver supabase/config.toml)
 # =============================================================================
@@ -29,6 +33,12 @@ set -euo pipefail
 PROJECT_REF="cuameefomltdijuygzoy"
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$RAIZ"
+
+if [ "${CONFIRMAR_PUBLICACAO_SUPABASE:-}" != "$PROJECT_REF" ]; then
+  echo "✗ Publicação bloqueada: o script aponta para o projeto Supabase de produção ($PROJECT_REF)."
+  echo "  Para prosseguir após aprovação, defina CONFIRMAR_PUBLICACAO_SUPABASE exatamente como o ref do projeto."
+  exit 1
+fi
 
 # --- Localiza o Supabase CLI -----------------------------------------------
 if command -v supabase >/dev/null 2>&1; then
@@ -56,9 +66,9 @@ if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
 
   Sem token, publique pelo painel:
     Supabase → Edge Functions → Deploy a new function
-      • admin-ops        ← cole supabase/functions/admin-ops/index.ts
-      • admin-usuarios  ← cole supabase/functions/admin-usuarios/index.ts
-      • Verify JWT: LIGADO em admin-ops, DESLIGADO em admin-usuarios
+      • admin-ops, admin-mural-anexos, admin-usuarios,
+        mural-publico-detalhe (cole os respectivos index.ts)
+      • Verify JWT por função conforme config.toml
 TXT
   exit 1
 fi
@@ -82,6 +92,12 @@ echo "→ Configurando ALLOWED_ORIGIN..."
 
 echo "→ Publicando a Edge Function admin-ops (verify_jwt ligado)..."
 "$CLI" functions deploy admin-ops --use-api
+
+echo "→ Publicando admin-mural-anexos (verify_jwt ligado)..."
+"$CLI" functions deploy admin-mural-anexos --use-api
+
+echo "→ Publicando mural-publico-detalhe (verify_jwt desligado; valida publicação antes de assinar)..."
+"$CLI" functions deploy mural-publico-detalhe --use-api --no-verify-jwt
 
 # admin-usuarios precisa rodar SEM a verificação do gateway: o caminho de
 # bootstrap (primeiro administrador) não leva JWT, só o x-admin-setup-token.

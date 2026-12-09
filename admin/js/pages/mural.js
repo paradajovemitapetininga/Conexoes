@@ -19,6 +19,8 @@
         publicado: "Publicado",
         arquivado: "Arquivado"
     };
+    const TIPOS_IMAGEM = new Set(["image/jpeg", "image/png", "image/webp"]);
+    const TAMANHO_MAXIMO_IMAGEM = 5 * 1024 * 1024;
 
     const el = {
         lista: document.getElementById("lista-publicacoes"),
@@ -44,7 +46,17 @@
         previaData: document.getElementById("previa-data"),
         previaTitulo: document.getElementById("previa-titulo"),
         previaResumo: document.getElementById("previa-resumo"),
+        previaIntegral: document.querySelector(".mural-previa__integral"),
+        previaIntegralCategoria: document.getElementById("previa-integral-categoria"),
+        previaIntegralData: document.getElementById("previa-integral-data"),
+        previaIntegralTitulo: document.getElementById("previa-integral-titulo"),
+        previaIntegralResumo: document.getElementById("previa-integral-resumo"),
         previaConteudo: document.getElementById("previa-conteudo"),
+        previaGaleria: document.getElementById("previa-galeria"),
+        arquivosAnexos: document.getElementById("mural-anexos-arquivos"),
+        dropzoneAnexos: document.getElementById("mural-anexos-dropzone"),
+        listaAnexosExistentes: document.getElementById("mural-anexos-existentes"),
+        listaAnexosNovos: document.getElementById("mural-anexos-novos"),
         salvarRascunho: document.getElementById("salvar-rascunho"),
         publicar: document.getElementById("publicar-publicacao"),
         cancelar: document.getElementById("cancelar-publicacao"),
@@ -53,16 +65,34 @@
         filtroStatus: document.getElementById("filtro-mural-status")
     };
 
-    const estado = { publicacoes: [], editandoId: null, inicializado: false };
+    const estado = {
+        publicacoes: [],
+        editandoId: null,
+        anexosExistentes: [],
+        anexosNovos: [],
+        anexosRemover: new Set(),
+        inicializado: false
+    };
+    let sequenciaAnexo = 0;
 
     function atualizarPrevia() {
         const classificacao = el.classificacao.value || "informacao";
+        const rotulo = ROTULOS_CLASSIFICACAO[classificacao] || "Informação";
+        const titulo = el.titulo.value.trim() || "Título do comunicado";
+        const resumo = el.resumo.value.trim() || "O resumo será exibido aqui.";
+        const data = el.data.value ? ui.formatarDataHora(new Date(el.data.value).toISOString()) : "";
         el.previa.dataset.classificacao = classificacao;
-        el.previaCategoria.textContent = ROTULOS_CLASSIFICACAO[classificacao] || "Informação";
-        el.previaData.textContent = el.data.value ? ui.formatarDataHora(new Date(el.data.value).toISOString()) : "";
-        el.previaTitulo.textContent = el.titulo.value.trim() || "Título do comunicado";
-        el.previaResumo.textContent = el.resumo.value.trim() || "O resumo será exibido aqui.";
+        el.previaIntegral.dataset.classificacao = classificacao;
+        el.previaCategoria.textContent = rotulo;
+        el.previaIntegralCategoria.textContent = rotulo;
+        el.previaData.textContent = data;
+        el.previaIntegralData.textContent = data;
+        el.previaTitulo.textContent = titulo;
+        el.previaIntegralTitulo.textContent = titulo;
+        el.previaResumo.textContent = resumo;
+        el.previaIntegralResumo.textContent = resumo;
         el.previaConteudo.textContent = el.conteudo.value.trim() || "O conteúdo completo ficará disponível ao abrir o comunicado.";
+        renderizarGaleriaPrevia();
     }
 
     function criarCelula(texto) {
@@ -184,7 +214,21 @@
         return new Date(local.getTime() - fuso).toISOString().slice(0, 16);
     }
 
+    function revogarUrlLocal(url) {
+        if (typeof url === "string" && url.startsWith("blob:")) URL.revokeObjectURL(url);
+    }
+
+    function limparEstadoAnexos() {
+        [...estado.anexosNovos, ...estado.anexosExistentes].forEach((anexo) => revogarUrlLocal(anexo.previewUrl));
+        estado.anexosExistentes = [];
+        estado.anexosNovos = [];
+        estado.anexosRemover.clear();
+        if (el.arquivosAnexos) el.arquivosAnexos.value = "";
+        renderizarAnexos();
+    }
+
     function limparFormulario() {
+        limparEstadoAnexos();
         el.formulario.reset();
         estado.editandoId = null;
         el.data.value = valorLocal(new Date());
@@ -198,7 +242,42 @@
         atualizarPrevia();
     }
 
-    function abrirFormulario(publicacao = null) {
+    function urlAssinadaPara(payload, id) {
+        if (!payload) return "";
+        const urlDireta = (objeto) => {
+            if (typeof objeto === "string") return objeto;
+            return objeto?.signed_url || objeto?.url_assinada || objeto?.url || objeto?.publicUrl || "";
+        };
+        if (Array.isArray(payload)) {
+            const entrada = payload.find((item) => String(item?.id ?? item?.anexo_id) === String(id));
+            return urlDireta(entrada);
+        }
+        if (typeof payload !== "object") return "";
+        const direta = urlDireta(payload[String(id)]);
+        if (direta) return direta;
+        for (const chave of ["urls", "anexos", "itens", "dados"]) {
+            if (payload[chave]) {
+                const encontrada = urlAssinadaPara(payload[chave], id);
+                if (encontrada) return encontrada;
+            }
+        }
+        return "";
+    }
+
+    async function carregarAnexosMural(publicacaoId) {
+        const anexos = await api.listarAnexosMural(publicacaoId);
+        const ids = anexos.map((anexo) => anexo.id).filter((id) => id !== null && id !== undefined);
+        let urls = {};
+        if (ids.length) urls = await api.assinarAnexosMural(ids);
+        estado.anexosExistentes = anexos.map((anexo) => ({
+            ...anexo,
+            previewUrl: urlAssinadaPara(urls, anexo.id)
+        }));
+        renderizarAnexos();
+        atualizarPrevia();
+    }
+
+    async function abrirFormulario(publicacao = null) {
         limparFormulario();
         if (publicacao) {
             estado.editandoId = publicacao.id;
@@ -217,6 +296,173 @@
         el.secao.hidden = false;
         ui.rolarPara(el.secao);
         el.titulo.focus();
+        if (publicacao) {
+            el.listaAnexosExistentes.replaceChildren();
+            const carregando = document.createElement("p");
+            carregando.className = "ajuda";
+            carregando.textContent = "Carregando imagens cadastradas…";
+            el.listaAnexosExistentes.append(carregando);
+            try {
+                await carregarAnexosMural(publicacao.id);
+            } catch (erro) {
+                el.listaAnexosExistentes.replaceChildren();
+                el.erroFormulario.textContent = `${erro?.message || "Não foi possível carregar os anexos."} Os anexos existentes não foram alterados.`;
+            }
+        }
+    }
+
+    function renderizarAnexoCard(container, imagem, tipo, removido, acoes) {
+        const cartao = document.createElement("article");
+        cartao.className = "mural-anexo";
+        cartao.dataset.removido = String(removido);
+        const imagemWrap = document.createElement("div");
+        imagemWrap.className = "mural-anexo__imagem";
+        if (imagem.previewUrl) {
+            const img = document.createElement("img");
+            img.src = imagem.previewUrl;
+            img.alt = imagem.alt_text || imagem.alt || "";
+            img.loading = "lazy";
+            imagemWrap.append(img);
+        } else {
+            imagemWrap.textContent = "Prévia indisponível";
+        }
+        const nome = document.createElement("span");
+        nome.className = "mural-anexo__nome";
+        nome.textContent = imagem.nome_original || imagem.nome_arquivo || imagem.file?.name || "Imagem anexada";
+        cartao.append(imagemWrap, nome);
+
+        if (tipo === "novo" && !imagem.enviado) {
+            const campoAlt = document.createElement("label");
+            campoAlt.className = "mural-anexo__alt";
+            campoAlt.append(document.createTextNode("Descrição alternativa (opcional)"));
+            const inputAlt = document.createElement("input");
+            inputAlt.type = "text";
+            inputAlt.maxLength = 500;
+            inputAlt.value = imagem.alt || "";
+            inputAlt.dataset.altKey = imagem.key;
+            inputAlt.setAttribute("aria-label", `Descrição alternativa para ${imagem.file.name}`);
+            campoAlt.append(inputAlt);
+            cartao.append(campoAlt);
+        } else if ((imagem.alt_text || imagem.alt) && tipo === "existente") {
+            const altAtual = document.createElement("span");
+            altAtual.className = "mural-anexo__estado";
+            altAtual.textContent = `Alt: ${imagem.alt_text || imagem.alt}`;
+            cartao.append(altAtual);
+        }
+
+        const linhaAcoes = document.createElement("div");
+        linhaAcoes.className = "mural-anexo__acoes";
+        const acao = document.createElement("button");
+        acao.type = "button";
+        acao.className = removido ? "btn btn--neutro btn--pequeno" : "btn btn--contorno btn--pequeno";
+        if (tipo === "novo" && !imagem.enviado) {
+            acao.dataset.removerNovo = imagem.key;
+            acao.textContent = "Remover seleção";
+        } else if (tipo === "novo" && !imagem.anexoId) {
+            acao.disabled = true;
+            acao.textContent = "Enviado";
+            const info = document.createElement("span");
+            info.className = "mural-anexo__estado";
+            info.textContent = "Abra a publicação novamente para gerenciar este anexo.";
+            linhaAcoes.append(acao, info);
+        } else {
+            const id = tipo === "existente" ? imagem.id : imagem.anexoId;
+            acao.dataset.removerAnexoId = String(id);
+            acao.textContent = removido ? "Desfazer remoção" : "Marcar remoção";
+        }
+        if (!(tipo === "novo" && imagem.enviado && !imagem.anexoId)) linhaAcoes.append(acao);
+        if (imagem.enviado && !removido) {
+            const estadoEnvio = document.createElement("span");
+            estadoEnvio.className = "mural-anexo__estado";
+            estadoEnvio.textContent = "Enviado ao salvar";
+            linhaAcoes.append(estadoEnvio);
+        }
+        linhaAcoes.append(...acoes);
+        cartao.append(linhaAcoes);
+        container.append(cartao);
+    }
+
+    function renderizarAnexos() {
+        if (!el.listaAnexosExistentes || !el.listaAnexosNovos) return;
+        el.listaAnexosExistentes.replaceChildren();
+        el.listaAnexosNovos.replaceChildren();
+        estado.anexosExistentes.forEach((anexo) => renderizarAnexoCard(
+            el.listaAnexosExistentes,
+            anexo,
+            "existente",
+            estado.anexosRemover.has(String(anexo.id)),
+            []
+        ));
+        estado.anexosNovos.forEach((anexo) => {
+            const removido = anexo.anexoId && estado.anexosRemover.has(String(anexo.anexoId));
+            renderizarAnexoCard(el.listaAnexosNovos, anexo, "novo", Boolean(removido), []);
+        });
+        renderizarGaleriaPrevia();
+    }
+
+    function renderizarGaleriaPrevia() {
+        if (!el.previaGaleria) return;
+        el.previaGaleria.replaceChildren();
+        const imagens = [
+            ...estado.anexosExistentes
+                .filter((anexo) => !estado.anexosRemover.has(String(anexo.id)))
+                .map((anexo) => ({ url: anexo.previewUrl, alt: anexo.alt_text || "" })),
+            ...estado.anexosNovos
+                .filter((anexo) => !anexo.anexoId || !estado.anexosRemover.has(String(anexo.anexoId)))
+                .map((anexo) => ({ url: anexo.previewUrl, alt: anexo.alt || "" }))
+        ].filter((imagem) => imagem.url);
+        imagens.forEach((imagem) => {
+            const figura = document.createElement("figure");
+            const img = document.createElement("img");
+            img.src = imagem.url;
+            img.alt = imagem.alt;
+            img.loading = "lazy";
+            figura.append(img);
+            if (imagem.alt) {
+                const legenda = document.createElement("figcaption");
+                legenda.textContent = imagem.alt;
+                figura.append(legenda);
+            }
+            el.previaGaleria.append(figura);
+        });
+    }
+
+    function mensagemTipoImagem(file) {
+        return file.type
+            ? "Selecione um arquivo JPEG, PNG ou WEBP válido."
+            : "Não foi possível identificar o formato do arquivo. Escolha JPEG, PNG ou WEBP.";
+    }
+
+    function adicionarArquivos(files) {
+        const problemas = [];
+        Array.from(files || []).forEach((file) => {
+            if (!TIPOS_IMAGEM.has(file.type)) {
+                problemas.push(`${file.name}: ${mensagemTipoImagem(file)}`);
+                return;
+            }
+            if (file.size > TAMANHO_MAXIMO_IMAGEM) {
+                problemas.push(`${file.name}: o arquivo excede 5 MB.`);
+                return;
+            }
+            estado.anexosNovos.push({
+                key: `anexo-${Date.now()}-${sequenciaAnexo++}`,
+                file,
+                alt: "",
+                previewUrl: URL.createObjectURL(file),
+                enviado: false,
+                anexoId: null
+            });
+        });
+        el.erroFormulario.textContent = problemas.join(" ");
+        renderizarAnexos();
+    }
+
+    function removerSelecaoNova(key) {
+        const indice = estado.anexosNovos.findIndex((anexo) => anexo.key === key && !anexo.enviado);
+        if (indice < 0) return;
+        revogarUrlLocal(estado.anexosNovos[indice].previewUrl);
+        estado.anexosNovos.splice(indice, 1);
+        renderizarAnexos();
     }
 
     function validarFormulario() {
@@ -264,10 +510,67 @@
         };
     }
 
+    function extrairIdPublicacao(resultado, idAnterior) {
+        return idAnterior ?? resultado?.id ?? resultado?.publicacao?.id ?? resultado?.dados?.id ?? null;
+    }
+
+    function base64DoArquivo(file) {
+        return new Promise((resolve, reject) => {
+            const leitor = new FileReader();
+            leitor.onerror = () => reject(new Error(`Não foi possível ler o arquivo “${file.name}”.`));
+            leitor.onload = () => {
+                const resultado = String(leitor.result || "");
+                const separador = resultado.indexOf(",");
+                if (separador < 0) {
+                    reject(new Error(`Não foi possível preparar o arquivo “${file.name}”.`));
+                    return;
+                }
+                resolve(resultado.slice(separador + 1));
+            };
+            leitor.readAsDataURL(file);
+        });
+    }
+
+    function idAnexoDaResposta(resposta) {
+        return resposta?.id ?? resposta?.anexo?.id ?? resposta?.dados?.id ?? null;
+    }
+
+    async function persistirAnexos(publicacaoId, senha) {
+        for (let indice = 0; indice < estado.anexosNovos.length; indice += 1) {
+            const anexo = estado.anexosNovos[indice];
+            if (anexo.enviado) continue;
+            const conteudoBase64 = await base64DoArquivo(anexo.file);
+            const resposta = await api.enviarAnexoMural(publicacaoId, {
+                nome: anexo.file.name,
+                tipo: anexo.file.type,
+                base64: conteudoBase64,
+                alt_text: anexo.alt.trim(),
+                ordem_exibicao: estado.anexosExistentes.length + indice
+            }, senha);
+            anexo.enviado = true;
+            anexo.anexoId = idAnexoDaResposta(resposta);
+            renderizarAnexos();
+        }
+
+        for (const id of Array.from(estado.anexosRemover)) {
+            await api.removerAnexoMural(id, senha);
+            estado.anexosRemover.delete(String(id));
+            estado.anexosExistentes = estado.anexosExistentes.filter((anexo) => String(anexo.id) !== String(id));
+            const novoIndex = estado.anexosNovos.findIndex((anexo) => String(anexo.anexoId) === String(id));
+            if (novoIndex >= 0) {
+                revogarUrlLocal(estado.anexosNovos[novoIndex].previewUrl);
+                estado.anexosNovos.splice(novoIndex, 1);
+            }
+            renderizarAnexos();
+        }
+    }
+
+    function haOperacoesAnexoPendentes() {
+        return estado.anexosNovos.some((anexo) => !anexo.enviado) || estado.anexosRemover.size > 0;
+    }
+
     async function salvar(status) {
         if (!validarFormulario()) return;
-        const acao = estado.editandoId ? "atualizar_publicacao" : "criar_publicacao";
-        const registro = payload(status);
         const mensagem = status === "publicado"
             ? "Confirme sua senha para salvar e publicar este comunicado."
             : "Confirme sua senha para salvar este rascunho.";
@@ -275,8 +578,34 @@
             descricao: mensagem,
             rotuloConfirmar: status === "publicado" ? "Salvar e publicar" : "Salvar rascunho",
             aoConfirmar: async (senha) => {
-                await api.executar(acao, registro, senha);
-                ui.mostrarFeedback(el.feedback, "sucesso", status === "publicado" ? "Publicação salva. O mural público será atualizado automaticamente." : "Rascunho salvo.");
+                const idAnterior = estado.editandoId;
+                const acao = idAnterior ? "atualizar_publicacao" : "criar_publicacao";
+                const registro = payload(status);
+                const resultado = await api.executar(acao, registro, senha);
+                const publicacaoId = extrairIdPublicacao(resultado, idAnterior);
+                if (publicacaoId) {
+                    estado.editandoId = publicacaoId;
+                    el.tituloFormulario.textContent = "Editar publicação";
+                }
+
+                if (haOperacoesAnexoPendentes()) {
+                    if (!publicacaoId) {
+                        const erroId = new Error("O texto pode ter sido salvo, mas não foi possível recuperar o identificador da publicação para concluir os anexos. Reabra a publicação e tente novamente.");
+                        el.erroFormulario.textContent = erroId.message;
+                        throw erroId;
+                    }
+                    try {
+                        await persistirAnexos(publicacaoId, senha);
+                    } catch (erroAnexo) {
+                        const mensagemAnexo = `O texto pode ter sido salvo, mas há operações de anexo pendentes. Os anexos que não foram removidos continuam cadastrados; tente salvar novamente ou reabra a publicação. Detalhe: ${erroAnexo?.message || "falha ao processar anexo"}`;
+                        el.erroFormulario.textContent = mensagemAnexo;
+                        throw new Error(mensagemAnexo);
+                    }
+                }
+
+                ui.mostrarFeedback(el.feedback, "sucesso", status === "publicado"
+                    ? "Publicação salva. O mural público será atualizado automaticamente."
+                    : "Rascunho salvo.");
             }
         });
         if (concluiu) {
@@ -288,7 +617,7 @@
 
     async function executarAcao(acao, publicacao) {
         if (acao === "editar") {
-            abrirFormulario(publicacao);
+            await abrirFormulario(publicacao);
             return;
         }
         const textos = {
@@ -315,7 +644,7 @@
     }
 
     function ligarEventos() {
-        el.novo.addEventListener("click", () => abrirFormulario());
+        el.novo.addEventListener("click", () => abrirFormulario().catch(mostrarErro));
         el.cancelar.addEventListener("click", () => {
             el.secao.hidden = true;
             limparFormulario();
@@ -327,6 +656,44 @@
         el.classificacao.addEventListener("change", atualizarPrevia);
         el.data.addEventListener("change", atualizarPrevia);
         [el.busca, el.filtroCategoria, el.filtroStatus].forEach((campo) => campo.addEventListener("input", renderizarLista));
+
+        el.arquivosAnexos.addEventListener("change", () => {
+            adicionarArquivos(el.arquivosAnexos.files);
+            el.arquivosAnexos.value = "";
+        });
+        el.dropzoneAnexos.addEventListener("dragover", (evento) => {
+            evento.preventDefault();
+            el.dropzoneAnexos.classList.add("is-arrastando");
+        });
+        el.dropzoneAnexos.addEventListener("dragleave", (evento) => {
+            if (!el.dropzoneAnexos.contains(evento.relatedTarget)) el.dropzoneAnexos.classList.remove("is-arrastando");
+        });
+        el.dropzoneAnexos.addEventListener("drop", (evento) => {
+            evento.preventDefault();
+            el.dropzoneAnexos.classList.remove("is-arrastando");
+            adicionarArquivos(evento.dataTransfer?.files);
+        });
+        el.listaAnexosNovos.addEventListener("input", (evento) => {
+            const input = evento.target.closest("input[data-alt-key]");
+            if (!input) return;
+            const anexo = estado.anexosNovos.find((item) => item.key === input.dataset.altKey);
+            if (anexo) anexo.alt = input.value;
+            renderizarGaleriaPrevia();
+        });
+        [el.listaAnexosExistentes, el.listaAnexosNovos].forEach((lista) => lista.addEventListener("click", (evento) => {
+            const removerNovo = evento.target.closest("button[data-remover-novo]");
+            if (removerNovo) {
+                removerSelecaoNova(removerNovo.dataset.removerNovo);
+                return;
+            }
+            const alternar = evento.target.closest("button[data-remover-anexo-id]");
+            if (!alternar) return;
+            const id = String(alternar.dataset.removerAnexoId);
+            if (estado.anexosRemover.has(id)) estado.anexosRemover.delete(id);
+            else estado.anexosRemover.add(id);
+            renderizarAnexos();
+        }));
+
         el.lista.addEventListener("click", (evento) => {
             const botao = evento.target.closest("button[data-acao]");
             if (!botao) return;

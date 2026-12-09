@@ -20,6 +20,7 @@ const api = (function () {
     const FUNCAO_OPERACOES = "admin-ops";
     const FUNCAO_USUARIOS = "admin-usuarios";
     const FUNCAO_MIDIA = "admin-midia";
+    const FUNCAO_ANEXOS_MURAL = "admin-mural-anexos";
 
     /* Bucket público das imagens dos cursos. O caminho fica no banco
        (oficinas.imagem_path); a URL é montada aqui para a miniatura da
@@ -187,6 +188,56 @@ const api = (function () {
         return data ?? [];
     }
 
+    /** Lista os metadados dos anexos pela sessão/RLS, sem acessar Storage diretamente. */
+    async function listarAnexosMural(publicacaoId) {
+        const { data, error } = await cliente()
+            .from("mural_anexos")
+            .select("id,publicacao_id,nome_original,mime_type,alt_text,ordem_exibicao")
+            .eq("publicacao_id", publicacaoId)
+            .order("ordem_exibicao", { ascending: true })
+            .limit(100);
+
+        if (error) throw erroDeLeitura(error, "Não foi possível carregar as imagens anexadas ao comunicado.");
+        return data ?? [];
+    }
+
+    /** Envia temporariamente o conteúdo base64 para a Edge Function; não o persiste no banco. */
+    async function enviarAnexoMural(publicacaoId, arquivo, senha) {
+        const resposta = await invocar(FUNCAO_ANEXOS_MURAL, {
+            acao: "enviar",
+            senha,
+            publicacao_id: publicacaoId,
+            arquivo: {
+                nome: arquivo.nome,
+                nome_original: arquivo.nome,
+                tipo: arquivo.tipo,
+                conteudo_base64: arquivo.conteudo_base64 ?? arquivo.base64,
+                alt_text: arquivo.alt_text ?? "",
+                ordem_exibicao: arquivo.ordem_exibicao ?? 0
+            }
+        });
+        return resposta?.dados ?? resposta;
+    }
+
+    /** Solicita a exclusão de um anexo pela Edge Function após confirmação de senha. */
+    async function removerAnexoMural(id, senha) {
+        const resposta = await invocar(FUNCAO_ANEXOS_MURAL, {
+            acao: "remover",
+            senha,
+            anexo_id: id
+        });
+        return resposta?.dados ?? resposta;
+    }
+
+    /** Obtém URLs temporárias para pré-visualização integral dos anexos. */
+    async function assinarAnexosMural(ids) {
+        const resposta = await invocar(FUNCAO_ANEXOS_MURAL, {
+            acao: "assinar",
+            anexo_ids: ids
+        });
+        return resposta?.dados ?? resposta;
+    }
+
     /**
      * Histórico de alterações administrativas (somente administrador/editor).
      * @param {{ pagina?: number, porPagina?: number, acao?: string, tabela?: string, busca?: string }} opcoes
@@ -320,6 +371,10 @@ const api = (function () {
         listarCategorias,
         listarProfessores,
         listarPublicacoes,
+        listarAnexosMural,
+        enviarAnexoMural,
+        removerAnexoMural,
+        assinarAnexosMural,
         listarAuditoria,
         buscarIndicadores,
         executar,

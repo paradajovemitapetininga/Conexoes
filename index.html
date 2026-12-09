@@ -94,47 +94,48 @@
       </div>
     </section>
     <section id="mural-digital" class="mural-publico" aria-labelledby="mural-titulo">
-      <div class="container mural-publico__container">
+      <div class="mural-publico__container">
         <header class="mural-publico__cabecalho">
           <p class="mural-publico__sobretitulo">Conexões Polo 1 · Informações da comunidade</p>
-          <h2 id="mural-titulo">Mural de Comunicados</h2>
-          <p>Eventos, informações e avisos publicados pela equipe do Polo.</p>
+          <h2 id="mural-titulo">Mural Digital</h2>
+          <p>Comunicados publicados pela equipe do Polo.</p>
         </header>
 
-        <section class="mural-destaques" id="mural-destaques" aria-labelledby="mural-destaques-titulo" hidden>
-          <div class="mural-destaques__topo">
-            <div>
-              <p class="mural-publico__sobretitulo">Em evidência</p>
-              <h3 id="mural-destaques-titulo">Destaques da semana</h3>
-            </div>
-            <div class="mural-destaques__controles" id="mural-destaques-controles" hidden>
-              <button type="button" id="mural-destaque-anterior" aria-label="Ver destaque anterior">Anterior</button>
-              <button type="button" id="mural-destaque-proximo" aria-label="Ver próximo destaque">Próximo</button>
-            </div>
+        <div class="mural-layout">
+          <aside class="mural-sidebar" id="mural-sidebar" aria-label="Categorias do mural">
+            <button type="button" class="mural-sidebar__toggle" id="mural-sidebar-toggle" aria-expanded="true" aria-controls="mural-categorias" aria-label="Recolher abas do mural">‹</button>
+            <nav class="mural-categorias" id="mural-categorias" aria-label="Filtrar comunicados por categoria">
+              <button type="button" class="mural-categoria is-active" data-mural-categoria="todos" aria-pressed="true">TODOS</button>
+              <button type="button" class="mural-categoria" data-mural-categoria="evento" aria-pressed="false">EVENTOS</button>
+              <button type="button" class="mural-categoria" data-mural-categoria="informacao" aria-pressed="false">INFORMAÇÕES</button>
+              <button type="button" class="mural-categoria" data-mural-categoria="aviso" aria-pressed="false">AVISOS</button>
+              <button type="button" class="mural-categoria" data-mural-categoria="outros" aria-pressed="false">OUTROS</button>
+            </nav>
+            <p class="mural-sidebar__marca">CONEXÕES<br><span>Polo 1</span></p>
+          </aside>
+
+          <div class="mural-conteudo">
+            <h3 class="mural-titulo-aba" id="mural-titulo-aba">Todos os comunicados</h3>
+            <p class="mural-status" id="mural-status" role="status" aria-live="polite">Carregando comunicados…</p>
+            <div class="mural-grade" id="mural-publicacoes" aria-live="polite" aria-busy="true"></div>
+
+            <section class="mural-lousa" id="mural-lousa" aria-labelledby="mural-lousa-titulo" hidden>
+              <h3 class="mural-lousa__titulo" id="mural-lousa-titulo">Destaques</h3>
+              <div class="mural-lousa__grade" id="mural-lousa-publicacoes" aria-live="polite"></div>
+              <div class="mural-lousa__rodape">
+                <div class="mural-lousa__espaco" aria-hidden="true"></div>
+                <div class="mural-paginacao" id="mural-paginacao" role="group" aria-label="Páginas dos destaques"></div>
+                <div class="mural-legenda" aria-label="Legenda das cores">
+                  <span class="mural-legenda__item"><i class="mural-legenda__cor mural-legenda__cor--informacao" aria-hidden="true"></i>INFORMAÇÕES</span>
+                  <span class="mural-legenda__item"><i class="mural-legenda__cor mural-legenda__cor--evento" aria-hidden="true"></i>EVENTOS/FESTIVAIS</span>
+                  <span class="mural-legenda__item"><i class="mural-legenda__cor mural-legenda__cor--aviso" aria-hidden="true"></i>AVISOS</span>
+                  <span class="mural-legenda__item"><i class="mural-legenda__cor mural-legenda__cor--cancelamento" aria-hidden="true"></i>CANCELAMENTOS</span>
+                </div>
+              </div>
+            </section>
           </div>
-          <div class="mural-destaques__cartao" id="mural-destaque-atual" aria-live="polite"></div>
-        </section>
-
-        <nav class="mural-filtros" aria-label="Filtrar comunicados por categoria" role="group">
-          <button type="button" data-mural-categoria="todos" aria-pressed="true">Todos</button>
-          <button type="button" data-mural-categoria="evento" aria-pressed="false">Eventos</button>
-          <button type="button" data-mural-categoria="informacao" aria-pressed="false">Informações</button>
-          <button type="button" data-mural-categoria="aviso" aria-pressed="false">Avisos</button>
-          <button type="button" data-mural-categoria="outros" aria-pressed="false">Outros</button>
-        </nav>
-
-        <p class="mural-status" id="mural-status" role="status" aria-live="polite">Carregando comunicados…</p>
-        <div class="mural-grade" id="mural-publicacoes" aria-busy="true"></div>
-      </div>
-      <dialog class="mural-dialogo" id="mural-dialogo" aria-labelledby="mural-dialogo-titulo">
-        <div class="mural-dialogo__cabecalho">
-          <span class="mural-etiqueta" id="mural-dialogo-categoria"></span>
-          <button type="button" class="mural-dialogo__fechar" id="mural-dialogo-fechar" aria-label="Fechar comunicado">Fechar</button>
         </div>
-        <time class="mural-dialogo__data" id="mural-dialogo-data"></time>
-        <h3 id="mural-dialogo-titulo"></h3>
-        <div class="mural-dialogo__conteudo" id="mural-dialogo-conteudo"></div>
-      </dialog>
+      </div>
     </section>
     <section id="cursos" class="catalog" aria-labelledby="catalog-title">
       <div class="catalog-header-block">
