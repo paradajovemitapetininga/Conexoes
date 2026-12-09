@@ -14,6 +14,7 @@
   <title>Conexões Polo 1 — Catálogo de Cursos</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="assets/css/acessibilidade.css" />
+  <link rel="stylesheet" href="assets/css/mural-publico.css" />
 
   <!-- Evita "piscar" o texto grande: as preferências saldas são aplicadas antes do primeiro desenho. -->
   <script>
@@ -62,6 +63,7 @@
       </div>
       <nav id="site-nav" class="site-nav" aria-label="Navegação principal">
         <a href="#sobre">Sobre</a>
+        <a href="#mural-digital">Mural</a>
         <a href="#cursos">Cursos</a>
         <a href="#contato">Contato</a>
       </nav>
@@ -90,6 +92,49 @@
         <img class="campus-photo campus-photo-two" id="campus-photo-two" src="https://res.cloudinary.com/ge9yksty/image/upload/v1790775967/ChatGPT_Image_30_de_set._de_2026_10_45_32.png" alt="Foto complementar da unidade Conexões Polo 1" />
         <p class="art-label">Endereço: R. Itapeva, 395 - Vila Arruda<br />Itapetininga - SP, 18212-180</p>
       </div>
+    </section>
+    <section id="mural-digital" class="mural-publico" aria-labelledby="mural-titulo">
+      <div class="container mural-publico__container">
+        <header class="mural-publico__cabecalho">
+          <p class="mural-publico__sobretitulo">Conexões Polo 1 · Informações da comunidade</p>
+          <h2 id="mural-titulo">Mural de Comunicados</h2>
+          <p>Eventos, informações e avisos publicados pela equipe do Polo.</p>
+        </header>
+
+        <section class="mural-destaques" id="mural-destaques" aria-labelledby="mural-destaques-titulo" hidden>
+          <div class="mural-destaques__topo">
+            <div>
+              <p class="mural-publico__sobretitulo">Em evidência</p>
+              <h3 id="mural-destaques-titulo">Destaques da semana</h3>
+            </div>
+            <div class="mural-destaques__controles" id="mural-destaques-controles" hidden>
+              <button type="button" id="mural-destaque-anterior" aria-label="Ver destaque anterior">Anterior</button>
+              <button type="button" id="mural-destaque-proximo" aria-label="Ver próximo destaque">Próximo</button>
+            </div>
+          </div>
+          <div class="mural-destaques__cartao" id="mural-destaque-atual" aria-live="polite"></div>
+        </section>
+
+        <nav class="mural-filtros" aria-label="Filtrar comunicados por categoria" role="group">
+          <button type="button" data-mural-categoria="todos" aria-pressed="true">Todos</button>
+          <button type="button" data-mural-categoria="evento" aria-pressed="false">Eventos</button>
+          <button type="button" data-mural-categoria="informacao" aria-pressed="false">Informações</button>
+          <button type="button" data-mural-categoria="aviso" aria-pressed="false">Avisos</button>
+          <button type="button" data-mural-categoria="outros" aria-pressed="false">Outros</button>
+        </nav>
+
+        <p class="mural-status" id="mural-status" role="status" aria-live="polite">Carregando comunicados…</p>
+        <div class="mural-grade" id="mural-publicacoes" aria-busy="true"></div>
+      </div>
+      <dialog class="mural-dialogo" id="mural-dialogo" aria-labelledby="mural-dialogo-titulo">
+        <div class="mural-dialogo__cabecalho">
+          <span class="mural-etiqueta" id="mural-dialogo-categoria"></span>
+          <button type="button" class="mural-dialogo__fechar" id="mural-dialogo-fechar" aria-label="Fechar comunicado">Fechar</button>
+        </div>
+        <time class="mural-dialogo__data" id="mural-dialogo-data"></time>
+        <h3 id="mural-dialogo-titulo"></h3>
+        <div class="mural-dialogo__conteudo" id="mural-dialogo-conteudo"></div>
+      </dialog>
     </section>
     <section id="cursos" class="catalog" aria-labelledby="catalog-title">
       <div class="catalog-header-block">
@@ -164,6 +209,7 @@
 
   <script src="dados.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="assets/js/mural-publico.js" defer></script>
 
   <!-- Ferramentas de acessibilidade e contato (carregadas por último) -->
   <nav id="flutuantes" class="flutuantes" aria-label="Contato rápido e tradução em Libras"></nav>

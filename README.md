@@ -6,12 +6,10 @@ administrativo** e **acessibilidade digital** alinhados à WCAG 2.2 (nível AA).
 Site público: <https://conexoes-polo1.vercel.app/>
 Painel: <https://conexoes-polo1.vercel.app/admin/>
 
-> **Estado atual:** o site e o painel já estão publicados no repositório
-> `paradajovemitapetininga/Conexoes` e no ar na Vercel (auditoria axe-core no
-> site publicado: **0 violações**). Falta apenas a parte do servidor:
-> aplicar as migrations e publicar as Edge Functions — ver
-> **`docs/PUBLICAR-POR-PAINEL.md`** (painel) ou **`docs/INSTALACAO.md`**
-> (linha de comando).
+> **Estado deste checkout:** as alterações do Mural Digital estão apenas nesta
+> cópia local. Ainda não foram aplicadas no Supabase nem publicadas na Vercel.
+> O procedimento de implantação está em **`docs/RELATORIO-MURAL-DIGITAL.md`**
+> e **`docs/INSTALACAO.md`**.
 
 ---
 
@@ -21,8 +19,8 @@ Painel: <https://conexoes-polo1.vercel.app/admin/>
 |-------|------|------------|
 | Site público | `index.html`, `curso.html`, `404.html`, `declaracao-de-acessibilidade.html` | HTML5 + CSS3 + JavaScript puro, sem framework — **publicado** |
 | Painel administrativo | `admin/` | Login Supabase, permissões por papel, confirmação de senha, histórico — **publicado** |
-| Banco de dados | `supabase/migrations/` | 4 migrations SQL (aplicar na ordem) |
-| Servidor | `supabase/functions/` | 2 Edge Functions (Deno) — toda escrita passa por elas |
+| Banco de dados | `supabase/migrations/` | 11 migrations SQL (aplicar na ordem) |
+| Servidor | `supabase/functions/` | Edge Functions em Deno — operações administrativas validadas no servidor |
 | Documentação | `docs/` | Instalação, uso, testes, acessibilidade, UserWay, VLibras, LGPD |
 
 **O projeto existente foi preservado.** As tabelas `oficinas`, `horarios`,
@@ -73,8 +71,8 @@ Detalhes: `docs/ACESSIBILIDADE.md` · `docs/RELATORIO-DE-TESTES.md` ·
 
 ## Como colocar no ar (resumo)
 
-1. Aplique as 4 migrations no Supabase (SQL Editor, na ordem).
-2. Publique as Edge Functions `admin-ops` e `admin-usuarios`.
+1. Aplique as 11 migrations no Supabase (SQL Editor, na ordem).
+2. Publique as Edge Functions do CMS, incluindo a atualização de `admin-ops` para mensagens do mural.
 3. Crie o primeiro administrador com o segredo de bootstrap e **remova o
    segredo**.
 4. Publique o repositório na Vercel (sem build).
@@ -105,6 +103,8 @@ index.html  curso.html  404.html  declaracao-de-acessibilidade.html
 styles.css  app.js  curso.js  dados.js  curso-conteudo.js  vercel.json
 assets/
   css/acessibilidade.css
+  css/mural-publico.css  ← seção pública de comunicados na página inicial
+  js/mural-publico.js    ← consulta anônima com RLS e atualização Realtime
   js/site-config.js       ← configuração central (Supabase, UserWay, VLibras, WhatsApp)
   js/acessibilidade.js    ← painel de preferências do visitante
   js/userway.js           ← carregador do UserWay (inativo sem clientId)
@@ -112,14 +112,14 @@ assets/
   js/whatsapp.js          ← botão flutuante de contato
   cursos/                 ← ilustrações dos cursos
 admin/
-  login.html  index.html  cursos.html  horarios.html
+  login.html  index.html  cursos.html  horarios.html  mural.html
   categorias.html  professores.html  historico.html  administradores.html
   css/admin.css
   js/{config,supabaseClient,authService,diagnostico,guard,api,ui,confirmarSenha}.js
   js/pages/*.js
 supabase/
   migrations/*.sql
-  APLICAR-MIGRATIONS.sql   ← as 4 migrations em um arquivo só (SQL Editor)
+  APLICAR-MIGRATIONS.sql   ← as migrations versionadas em um arquivo só (SQL Editor)
   config.toml              ← configuração do CLI (verify_jwt: ligado na admin-ops, desligado na admin-usuarios)
   functions/admin-ops/index.ts
   functions/admin-usuarios/index.ts
@@ -132,7 +132,7 @@ scripts/
   ativar-userway.mjs        ← grava o código da conta UserWay
 docs/
   INSTALACAO.md  MANUAL-DE-USO.md  RELATORIO-DE-TESTES.md
-  PUBLICAR-POR-PAINEL.md
+  RELATORIO-MURAL-DIGITAL.md  PUBLICAR-POR-PAINEL.md
   ACESSIBILIDADE.md  USERWAY.md  VLIBRAS.md  PRIVACIDADE-LGPD.md
 ```
 

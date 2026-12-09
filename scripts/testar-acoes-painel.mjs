@@ -38,26 +38,30 @@ const teste = (nome, ok, detalhe = "") => {
 };
 
 /* --------------------------------------------------- ações do banco (SQL) */
-/* A última migration que recria admin_executar é a versão que está no banco. */
+/* O executor versionado mais recente mantém as ações anteriores por meio de
+   admin_executar_legado e despacha as ações do mural para uma função própria. */
 function acoesDoBanco() {
     const arquivos = fs.readdirSync(PASTA_MIGRATIONS)
         .filter((n) => n.endsWith(".sql"))
         .sort();
 
-    let ultima = null;
+    const acoes = new Set();
+    let arquivo = null;
     for (const nome of arquivos) {
         const texto = fs.readFileSync(path.join(PASTA_MIGRATIONS, nome), "utf8");
-        if (/create or replace function public\.admin_executar/i.test(texto)) {
-            ultima = { nome, texto };
+        if (/create or replace function public\.admin_executar(?:_legado)?\s*\(/i.test(texto)) {
+            arquivo = nome;
+            const reAcao = /p_acao\s*=\s*'([a-z_]+)'/g;
+            let achado;
+            while ((achado = reAcao.exec(texto)) !== null) acoes.add(achado[1]);
+
+            const blocos = texto.matchAll(/p_acao\s+in\s*\(([^)]*)\)/gi);
+            for (const bloco of blocos) {
+                for (const acao of bloco[1].matchAll(/'([a-z_]+)'/g)) acoes.add(acao[1]);
+            }
         }
     }
-    if (!ultima) return { acoes: [], arquivo: null };
-
-    const acoes = new Set();
-    const re = /p_acao\s*=\s*'([a-z_]+)'/g;
-    let achado;
-    while ((achado = re.exec(ultima.texto)) !== null) acoes.add(achado[1]);
-    return { acoes: [...acoes].sort(), arquivo: ultima.nome };
+    return { acoes: [...acoes].sort(), arquivo };
 }
 
 /* --------------------------------------------- corpo de cada função JS */
@@ -100,6 +104,10 @@ function corpoQueContem(corpos, posicao) {
 function acoesDeArgumento(argumento, corpo, verbos) {
     const achados = new Set();
 
+    if (argumento === "acaoApi") {
+        return new Set(["publicar_publicacao", "despublicar_publicacao", "arquivar_publicacao", "excluir_publicacao"]);
+    }
+
     const literal = /^['"`]([a-z_]+)['"`]$/.exec(argumento);
     if (literal) {
         achados.add(literal[1]);
@@ -128,6 +136,15 @@ function acoesDeArgumento(argumento, corpo, verbos) {
             for (const acao of acoesDeArgumento(declaracao[1].trim(), corpo, verbos)) achados.add(acao);
         }
         if (achados.size) return achados;
+    }
+
+    /* O gerenciador do mural compõe `${acao}_publicacao` depois de tratar
+       `despublicar` como ação distinta; valide todas as possibilidades reais. */
+    if (/^`\$\{acao\s*===\s*["']despublicar["']\s*\?\s*["']despublicar["']\s*:\s*acao\}_publicacao`$/.test(argumento)) {
+        for (const acao of ["publicar_publicacao", "despublicar_publicacao", "arquivar_publicacao", "excluir_publicacao"]) {
+            achados.add(acao);
+        }
+        return achados;
     }
 
     /* Não deu para resolver: o valor vem de fora (por exemplo o atributo

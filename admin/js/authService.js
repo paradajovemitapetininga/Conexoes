@@ -17,7 +17,8 @@ const authService = (function () {
     // Páginas restritas; todas as demais aceitam qualquer papel válido.
     const PERMISSOES_PAGINA = Object.freeze({
         "administradores.html": "administrador",
-        "historico.html": "editor"
+        "historico.html": "editor",
+        "mural.html": "editor"
     });
 
     const ROTULOS_PAPEL = Object.freeze({

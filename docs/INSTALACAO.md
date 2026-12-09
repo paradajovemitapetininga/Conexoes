@@ -14,7 +14,7 @@ acessibilidade** do Conexões – Polo 1 no ar.
 
 | # | Passo | Onde | Tempo estimado |
 |---|-------|------|----------------|
-| 1 | Aplicar 4 migrations SQL | Supabase → SQL Editor **ou** script | 5 min |
+| 1 | Aplicar 11 migrations SQL | Supabase → SQL Editor **ou** script | 5 min |
 | 2 | Publicar 2 Edge Functions | Supabase → Edge Functions **ou** script | 10 min |
 | 3 | Criar o primeiro administrador | Terminal (script ou comando curl) | 5 min |
 | 4 | Remover o segredo de bootstrap | Supabase → Edge Secrets | 2 min |
@@ -27,7 +27,7 @@ Na pasta `scripts/` há quatro executáveis que automatizam os passos 1, 2, 3 e 
 
 | Script | O que faz | Precisa de |
 |--------|-----------|------------|
-| `scripts/aplicar-migrations.mjs` | Aplica as 4 migrations direto no Postgres e registra cada versão | senha do banco |
+| `scripts/aplicar-migrations.mjs` | Aplica as migrations versionadas direto no Postgres e registra cada versão | senha do banco |
 | `scripts/publicar-edge-functions.sh` | Publica `admin-ops` (Verify JWT ligado) e `admin-usuarios` (desligado, com autorização própria) | PAT do Supabase |
 | `scripts/criar-primeiro-admin.sh` | Cria o primeiro administrador pelo caminho de bootstrap | segredo `ADMIN_SETUP_TOKEN` |
 | `scripts/ativar-userway.mjs` | Grava o código da conta UserWay no `site-config.js` | Account ID do UserWay |
@@ -43,12 +43,12 @@ Há **três caminhos** para aplicar as migrations. Escolha um — o resultado é
 ### Caminho A — SQL Editor (sem credencial nenhuma)
 
 1. Abra **Supabase → SQL Editor → New query**.
-2. Cole o arquivo **`supabase/APLICAR-MIGRATIONS.sql`** (é a concatenação das
-   quatro migrations, na ordem, já com os comentários de cada uma).
+2. Cole o arquivo **`supabase/APLICAR-MIGRATIONS.sql`** (contém as 11 migrations
+   versionadas, na ordem, com os comentários de cada uma).
 3. Clique em **Run**.
 
 É o caminho mais simples: um arquivo, um clique. Se o SQL Editor reclamar de
-tempo limite, rode as quatro migrations separadas (tabela abaixo), uma por vez.
+tempo limite, rode as migrations separadas (tabela abaixo), uma por vez.
 
 ### Caminho B — Script (só a senha do banco)
 
@@ -98,8 +98,15 @@ Todos são idempotentes: podem ser executados novamente sem quebrar nada.
 | 2 | `supabase/migrations/20260101000100_colunas_e_slug.sql` | Coluna `slug` em `oficinas` (link estável do curso), colunas `ativo` em `categorias` e `professores`, índices. |
 | 3 | `supabase/migrations/20260101000200_rls_publica_e_admin.sql` | RLS do catálogo (leitura pública, **sem escrita**) e habilitação do Realtime. |
 | 4 | `supabase/migrations/20260101000300_admin_operacoes.sql` | Função `admin_executar()`: a única porta de escrita, com verificação de papel e de token de reconfirmação. |
+| 5 | `supabase/migrations/20260201000000_cms_colunas_oficinas.sql` | Campos adicionais usados pelo CMS de cursos. |
+| 6 | `supabase/migrations/20260201000100_cms_campos_e_admin_operacoes.sql` | Campos do CMS e operações administrativas do catálogo. |
+| 7 | `supabase/migrations/20260201000200_cms_status_e_dia.sql` | Estados e campos auxiliares do CMS. |
+| 8 | `supabase/migrations/20260201000300_storage_catalogo_cursos.sql` | Bucket e políticas de imagens do catálogo de cursos. |
+| 9 | `supabase/migrations/20260201000400_semente_catalogo.sql` | Dados de catálogo definidos para instalação. |
+| 10 | `supabase/migrations/20260201000500_cms_reativar_curso.sql` | Operação segura de reativação de curso. |
+| 11 | `supabase/migrations/20261209000000_mural_publicacoes.sql` | Tabela, RLS, Realtime e ações auditadas do Mural Digital. |
 
-**Conferência (opcional, mas recomendada).** Depois de rodar as quatro, execute:
+**Conferência (opcional, mas recomendada).** Depois de aplicar as migrations, execute:
 
 ```sql
 -- Deve listar as 4 tabelas do catálogo
@@ -333,7 +340,7 @@ scripts rodam no Supabase).
 
 1. O site lê `horarios` (com `oficinas`, `categorias` e `professores`) usando a
    *publishable key* — a mesma base que o painel escreve.
-2. As migrations habilitam o **Realtime** nas quatro tabelas: quando o painel
+2. As migrations habilitam o **Realtime** nas tabelas do catálogo e em `mural_publicacoes`: quando o painel
    salva uma alteração, a página aberta no navegador se atualiza sozinha,
    sem republicar o site.
 3. Arquivos `ativo = false` somem do site (ficam arquivados, visíveis só no
@@ -341,6 +348,12 @@ scripts rodam no Supabase).
 4. O endereço do curso (`/cursos/<slug>`) é gravado em `oficinas.slug` no
    momento da criação e **não muda** quando o curso é renomeado — os links
    publicados continuam válidos.
+
+As operações do mural também usam `admin-ops`. Ao aplicar a migration 11 e
+publicar o código atualizado dessa função, o mural passa a aceitar as novas
+ações com confirmação de senha, autorização por papel e registro de auditoria.
+O site estático também precisa ser publicado na Vercel para servir a seção e o
+gerenciador novos; depois disso, mudanças nos comunicados chegam por Realtime.
 
 ---
 
