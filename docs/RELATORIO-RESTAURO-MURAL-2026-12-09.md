@@ -5,7 +5,7 @@
 
 ## Branches, backups e prévia
 
-A branch de desenvolvimento é [`feature/restaurar-mural-prototipo-anexos`](https://github.com/paradajovemitapetininga/Conexoes/tree/feature/restaurar-mural-prototipo-anexos), no commit `32d5f16755990dda64a0de9c6916ea1be9b913d8`. O PR [#24 — Restaura o protótipo do Mural Digital e adiciona anexos privados](https://github.com/paradajovemitapetininga/Conexoes/pull/24) está aberto contra `main`, sem merge.
+A branch de desenvolvimento é [`feature/restaurar-mural-prototipo-anexos`](https://github.com/paradajovemitapetininga/Conexoes/tree/feature/restaurar-mural-prototipo-anexos). A implementação principal está no commit `32d5f16755990dda64a0de9c6916ea1be9b913d8`. O PR [#24 — Restaura o protótipo do Mural Digital e adiciona anexos privados](https://github.com/paradajovemitapetininga/Conexoes/pull/24) está aberto contra `main`, sem merge.
 
 A implantação de prévia Vercel está [Ready](https://conexoes-polo1-git-feature-restaurar-mural-pr-d679bb-conexoes-1.vercel.app). O acesso redireciona para autenticação SSO da equipe Vercel; abra o link após entrar na conta da equipe.
 
