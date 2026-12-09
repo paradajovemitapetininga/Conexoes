@@ -1,6 +1,6 @@
 # Relatório — Mural público e gerenciador CMS
 
-O Mural Digital foi separado em uma seção pública na página inicial e um gerenciador no CMS. A implementação está no checkout local `/home/ubuntu/conexoes`; não foi publicada no Supabase, GitHub ou Vercel.
+O Mural Digital foi separado em uma seção pública na página inicial e um gerenciador no CMS. A migration e a Edge Function foram publicadas no Supabase. O código foi integrado em `main`, e a Vercel confirmou o deploy de produção.
 
 ## Problema e solução
 
@@ -43,13 +43,14 @@ A Edge Function recebeu mensagens para os novos erros de validação. A confirma
 - `node --check` passou nos JavaScripts/ESM alterados. A análise sintática de `admin-ops/index.ts` passou.
 - O parser PostgreSQL aceitou a migration do mural (23 instruções) e o SQL consolidado (145 instruções). `git diff --check` também passou.
 
-Essas verificações são locais. Não foram executados CRUD, confirmação de senha, auditoria, permissões ou Realtime contra o Supabase real. Também não foi feito um teste de navegador conectado à Vercel.
+## Publicação verificada
 
-## Pendências de implantação
+A migration `20261209000000_mural_publicacoes` foi aplicada ao projeto Supabase `cuameefomltdijuygzoy`. A tabela existe com RLS habilitada. A verificação SQL confirmou que `anon` e `authenticated` têm apenas `SELECT`, que as rotinas administrativas estão instaladas como `SECURITY DEFINER` e que a tabela consta em `supabase_realtime`. Nenhum comunicado foi criado para teste.
 
-1. Aplicar a migration do mural ao Supabase existente. Para uma instalação nova, usar o arquivo consolidado conforme `docs/INSTALACAO.md`.
-2. Publicar a versão atualizada da Edge Function `admin-ops`.
-3. Publicar o checkout no repositório e na Vercel para disponibilizar a seção pública e o gerenciador.
-4. Após a publicação, testar com contas de editor, administrador e leitor, além de uma sessão anônima. Conferir RLS, confirmação de senha, histórico de auditoria e atualização Realtime.
+A Edge Function `admin-ops` está ativa na versão 7, com `verify_jwt=true`. Ela mantém a confirmação de senha no servidor e encaminha as alterações ao RPC `admin_executar`.
 
-Nenhuma dessas ações remotas foi realizada nesta tarefa.
+O PR [#22](https://github.com/paradajovemitapetininga/Conexoes/pull/22) foi integrado por squash em `main` em 9 de dezembro de 2026, no commit `c34d3d555776d262ec5a8b749169e94ff4c2cf8f`. O status de deploy da Vercel para esse commit foi `success`. Em produção, `/` e `/admin/mural.html` responderam HTTP 200. A página inicial foi carregada no navegador, que mostrou os filtros do mural e a mensagem “Ainda não há comunicados publicados no momento.”
+
+## Testes ainda não executados em produção
+
+As verificações SQL confirmaram a estrutura e as permissões configuradas, mas não executaram mutações reais. CRUD, confirmação de senha, gravação de auditoria e atualização Realtime por alteração de dados não foram testados no projeto publicado. Também não foi feito um teste completo com contas distintas de editor, administrador, leitor e visitante anônimo. A rota do CMS foi inspecionada numa sessão de navegador já autenticada; esse acesso não foi contado como teste anônimo.
